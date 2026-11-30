@@ -44,14 +44,6 @@ export function saveToGameCache(games: NormalizedGame[]) {
   }
 }
 
-/**
- * Clears the entire game cache from localStorage.
- */
-export function clearGameCache() {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem(CACHE_KEY);
-}
-
 const COLLECTION_KEY = "shelf_shuffle_collection_v1";
 const DECK_KEY = "shelf_shuffle_deck_v1";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useRef, useState } from "react";
 import { BGGCollectionItem } from "@/lib/bgg";
 import { NormalizedGame } from "@/lib/normalizer";
 import { loadCollectionCache, loadGameCache, saveCollectionCache, saveToGameCache } from "@/lib/cache";
@@ -27,6 +27,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [selectedGame, setSelectedGame] = useState<NormalizedGame | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const detailsRequestRef = useRef(0);
 
   const fetchCollection = async (username?: string, options?: { cached?: boolean }) => {
     if (!username) return;
@@ -38,7 +39,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     }
     setLoading(true);
     try {
-      const res = await fetch(`/api/bgg/collection/${username}`);
+      const res = await fetch(`/api/bgg/collection/${encodeURIComponent(username)}`);
       const data = await res.json();
       if (res.ok && Array.isArray(data)) {
         setCollection(data);
@@ -58,9 +59,11 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loadGameDetails = async (id: string): Promise<NormalizedGame | null> => {
+    const requestId = ++detailsRequestRef.current;
     const cache = loadGameCache();
     if (cache[id]) {
       setSelectedGame(cache[id]);
+      setLoadingDetails(false);
       return cache[id];
     }
 
@@ -69,8 +72,10 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch(`/api/bgg/game/${id}`);
       const data = await res.json();
       if (res.ok) {
-        setSelectedGame(data);
         saveToGameCache([data]);
+        if (detailsRequestRef.current === requestId) {
+          setSelectedGame(data);
+        }
         return data;
       } else {
         toast.error(data.error || "Failed to fetch game details");
@@ -81,7 +86,9 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       toast.error("Network error while fetching game details");
       return null;
     } finally {
-      setLoadingDetails(false);
+      if (detailsRequestRef.current === requestId) {
+        setLoadingDetails(false);
+      }
     }
   };
 

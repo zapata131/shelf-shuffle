@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getBGGCollection } from "@/lib/bgg";
+import { BGGError, getBGGCollection } from "@/lib/bgg";
 
 export async function GET(
   request: Request,
@@ -10,7 +10,13 @@ export async function GET(
   try {
     const collection = await getBGGCollection(username);
     return NextResponse.json(collection);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    if (error instanceof BGGError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to fetch collection" },
+      { status: 500 }
+    );
   }
 }

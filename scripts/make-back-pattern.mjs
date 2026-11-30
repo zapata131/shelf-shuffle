@@ -173,6 +173,9 @@ export const JACK_PATH =
 export const JACK_BOX = 64;
 export const JACK_SPAN = 56;
 
+export const placeJack = (j: { x: number; y: number; size: number; angle: number }) =>
+  \`translate(\${j.x} \${j.y}) rotate(\${j.angle}) scale(\${j.size / JACK_SPAN}) translate(\${-JACK_BOX / 2} \${-JACK_BOX / 2})\`;
+
 export const BACK_COLOR = "${BACKGROUND}";
 export const LINE_COLOR = "#111111";
 /** Stroke width of the line-art jacks, in millimetres. */

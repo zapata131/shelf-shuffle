@@ -27,13 +27,33 @@ export function defaultPaper(language: string | undefined): PaperId {
   return LETTER_REGIONS.has(region.toUpperCase()) ? "letter" : "a4";
 }
 
+export function readStorage(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeStorage(key: string, value: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage errors (e.g. private browsing or quota exceeded).
+  }
+}
+
 export function readPaper(): PaperId {
-  const saved = localStorage.getItem(PAPER_KEY);
-  return PAPER_IDS.includes(saved as PaperId) ? (saved as PaperId) : defaultPaper(navigator.language);
+  const saved = readStorage(PAPER_KEY);
+  return PAPER_IDS.includes(saved as PaperId)
+    ? (saved as PaperId)
+    : defaultPaper(typeof navigator !== "undefined" ? navigator.language : undefined);
 }
 
 export function readBackStyle(): BackStyle {
-  const saved = localStorage.getItem(BACK_STYLE_KEY);
+  const saved = readStorage(BACK_STYLE_KEY);
   return BACK_STYLES.includes(saved as BackStyle) ? (saved as BackStyle) : "color";
 }
 
@@ -54,5 +74,5 @@ export function parseCardSettings(saved: string | null): CardSettings {
 }
 
 export function readCardSettings(): CardSettings {
-  return parseCardSettings(localStorage.getItem(CARD_SETTINGS_KEY));
+  return parseCardSettings(readStorage(CARD_SETTINGS_KEY));
 }

@@ -1,5 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
-import { decodeEntities } from "./normalizer";
+import { decodeEntities, type RawBGGItem } from "./normalizer";
 
 const BGG_API_BASE = "https://boardgamegeek.com/xmlapi2";
 
@@ -7,6 +7,13 @@ const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
 });
+
+export class BGGError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "BGGError";
+  }
+}
 
 export interface BGGCollectionItem {
   id: string;
@@ -28,6 +35,17 @@ const FETCH_HEADERS = {
 const MAX_RETRIES = 5;
 const RETRY_DELAY = 2000;
 
+function extractBGGError(errors: unknown): string {
+  const errField = (errors as { error?: unknown })?.error;
+  const first = Array.isArray(errField) ? errField[0] : errField;
+  if (typeof first === "string" && first.trim()) return first.trim();
+  if (first && typeof first === "object" && "message" in first) {
+    const msg = String((first as { message?: unknown }).message ?? "").trim();
+    if (msg) return msg;
+  }
+  return "BGG returned an error";
+}
+
 async function fetchWithRetry(url: string, attempts = 0): Promise<Response> {
   const response = await fetch(url, { headers: FETCH_HEADERS });
 
@@ -43,12 +61,20 @@ export async function getBGGCollection(username: string): Promise<BGGCollectionI
   const url = `${BGG_API_BASE}/collection?username=${encodeURIComponent(username)}&own=1`;
   const response = await fetchWithRetry(url);
 
+  if (response.status === 202) {
+    throw new BGGError("BGG is still preparing this collection. Please try again in a moment.", 503);
+  }
+
   if (!response.ok) {
-    throw new Error(`Failed to fetch collection for ${username}: ${response.status} ${response.statusText}`);
+    throw new BGGError(`Failed to fetch collection for ${username}: ${response.status} ${response.statusText}`, 502);
   }
 
   const xmlData = await response.text();
   const jsonData = parser.parse(xmlData);
+
+  if (jsonData.errors) {
+    throw new BGGError(extractBGGError(jsonData.errors), 404);
+  }
 
   if (!jsonData.items || !jsonData.items.item) {
     return [];
@@ -75,13 +101,17 @@ export async function getBGGCollection(username: string): Promise<BGGCollectionI
   return result;
 }
 
-export async function getBGGGameDetails(ids: string | string[]) {
+export async function getBGGGameDetails(ids: string | string[]): Promise<RawBGGItem[]> {
   const idString = Array.isArray(ids) ? ids.join(",") : ids;
   const url = `${BGG_API_BASE}/thing?id=${idString}&stats=1`;
   const response = await fetchWithRetry(url);
 
+  if (response.status === 202) {
+    throw new BGGError("BGG is still preparing game details. Please try again in a moment.", 503);
+  }
+
   if (!response.ok) {
-    throw new Error(`Failed to fetch game details for ${idString}: ${response.status} ${response.statusText}`);
+    throw new BGGError(`Failed to fetch game details for ${idString}: ${response.status} ${response.statusText}`, 502);
   }
 
   const xmlData = await response.text();

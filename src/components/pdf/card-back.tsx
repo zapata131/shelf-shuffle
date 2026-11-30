@@ -1,7 +1,7 @@
 import { Circle, G, Path, Svg, View } from "@react-pdf/renderer";
 import {
-  BACK_COLOR, BACK_JACKS, JACK_BOX, JACK_PATH, JACK_SPAN,
-  LINE_COLOR, LINE_DOTS, LINE_JACKS, LINE_JACK_PATHS, LINE_WIDTH,
+  BACK_COLOR, BACK_JACKS, JACK_PATH, JACK_SPAN,
+  LINE_COLOR, LINE_DOTS, LINE_JACKS, LINE_JACK_PATHS, LINE_WIDTH, placeJack,
 } from "@/lib/print/back-pattern";
 import { CARD } from "@/lib/print/geometry";
 import { mm } from "./card-front";
@@ -14,9 +14,6 @@ interface CardBackProps {
   x: number;
   y: number;
 }
-
-const place = (j: { x: number; y: number; size: number; angle: number }) =>
-  `translate(${j.x} ${j.y}) rotate(${j.angle}) scale(${j.size / JACK_SPAN}) translate(${-JACK_BOX / 2} ${-JACK_BOX / 2})`;
 
 /**
  * One card back, drawn as vector paths so it prints sharp.
@@ -37,12 +34,12 @@ export function CardBack({ style, bleed, x, y }: CardBackProps) {
       <Svg width={mm(w)} height={mm(h)} viewBox={`${-w / 2} ${-h / 2} ${w} ${h}`}>
         {style === "color"
           ? BACK_JACKS.map((jack, i) => (
-              <G key={i} transform={place(jack)}>
+              <G key={i} transform={placeJack(jack)}>
                 <Path d={JACK_PATH} fill={jack.color} />
               </G>
             ))
           : LINE_JACKS.map((jack, i) => (
-              <G key={i} transform={place(jack)}>
+              <G key={i} transform={placeJack(jack)}>
                 <Path
                   d={LINE_JACK_PATHS[jack.variant]}
                   fill={jack.filled ? LINE_COLOR : "none"}
