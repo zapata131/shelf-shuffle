@@ -12,6 +12,7 @@ interface LibraryContextType {
   selectedGame: NormalizedGame | null;
   loadingDetails: boolean;
   fetchCollection: (username?: string) => Promise<void>;
+  clearCollection: () => void;
   loadGameDetails: (id: string) => Promise<NormalizedGame | null>;
   setSelectedGame: (game: NormalizedGame | null) => void;
   filteredCollection: (search: string) => BGGCollectionItem[];
@@ -76,6 +77,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const clearCollection = () => setCollection([]);
+
   const filteredCollection = (search: string) => {
     return collection.filter((item) =>
       item.name.toLowerCase().includes(search.toLowerCase())
@@ -90,6 +93,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         selectedGame,
         loadingDetails,
         fetchCollection,
+        clearCollection,
         loadGameDetails,
         setSelectedGame,
         filteredCollection,

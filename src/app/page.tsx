@@ -29,6 +29,7 @@ export default function Home() {
   const [search, setSearch] = useState("");
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [savingUsername, setSavingUsername] = useState(false);
 
   const {
     collection,
@@ -36,6 +37,7 @@ export default function Home() {
     selectedGame,
     loadingDetails,
     fetchCollection,
+    clearCollection,
     loadGameDetails,
     filteredCollection
   } = useLibrary();
@@ -78,7 +80,7 @@ export default function Home() {
       if (session) fetchProfile(session.user.id);
       else {
         setProfile(null);
-        setCollection([]);
+        clearCollection();
       }
     });
 
@@ -104,7 +106,7 @@ export default function Home() {
     const targetUsername = newUsername || bggInput;
     if (!session || !targetUsername) return;
 
-    setLoading(true);
+    setSavingUsername(true);
     const { error } = await supabase
       .from("profiles")
       .update({ bgg_username: targetUsername })
@@ -114,7 +116,7 @@ export default function Home() {
       setProfile({ ...profile, bgg_username: targetUsername });
       fetchCollection(targetUsername);
     }
-    setLoading(false);
+    setSavingUsername(false);
   };
 
   const handleToggle = (key: string) => {
@@ -175,10 +177,10 @@ export default function Home() {
                       />
                       <button
                         onClick={() => updateBGGUsername()}
-                        disabled={loading || !bggInput}
+                        disabled={loading || savingUsername || !bggInput}
                         className="w-full bg-zinc-900 text-white py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-zinc-800 transition-all disabled:opacity-50"
                       >
-                        {loading ? "..." : t.dashboard.sync_button}
+                        {loading || savingUsername ? "..." : t.dashboard.sync_button}
                       </button>
                     </div>
                   </div>
