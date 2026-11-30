@@ -1,21 +1,20 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Sidebar } from "@/components/sidebar";
 import Image from "next/image";
-import { GameCard } from "@/components/game-card";
-import { PrintView } from "@/components/print-view";
+import { CardPreview } from "@/components/card-preview";
 import { SettingsModal } from "@/components/settings-modal";
 import { Search, Loader2, Plus, Minus, Check, RefreshCw } from "lucide-react";
-import { useReactToPrint } from "react-to-print";
-import { BGGCollectionItem } from "@/lib/bgg";
 import { NormalizedGame } from "@/lib/normalizer";
 import { cn } from "@/lib/utils";
-import { loadGameCache, saveToGameCache } from "@/lib/cache";
 import { useLibrary } from "@/lib/contexts/library-context";
 import { usePrint } from "@/lib/contexts/print-context";
-import { motion, AnimatePresence } from "framer-motion";
-import { useTranslation } from "@/lib/i18n";
+import { useToast } from "@/lib/contexts/toast-context";
+import { format, useTranslation } from "@/lib/i18n";
+import { deckFileName, deckParts, downloadBlob, generateDeckPdf, type ProgressPhase } from "@/lib/print/generate";
+import { BACK_STYLE_KEY, PAPER_KEY, readBackStyle, readPaper } from "@/lib/print/settings";
+import type { BackStyle, CardSettings, PaperId } from "@/lib/print/types";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LandingView } from "@/components/landing-view";
 
@@ -30,7 +29,6 @@ export default function Home() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const {
-    collection,
     loading,
     selectedGame,
     loadingDetails,
@@ -50,19 +48,60 @@ export default function Home() {
     clearDeck
   } = usePrint();
 
-  const contentRef = useRef<HTMLDivElement>(null);
-  const handlePrint = useReactToPrint({
-    contentRef: contentRef,
-    documentTitle: `${t.app.title}_${bggUsername || 'Collection'}`,
-  });
+  const toast = useToast();
 
-  const [settings, setSettings] = useState({
+  const [settings, setSettings] = useState<CardSettings>({
     showTitle: true,
     showDesigner: true,
     showArtist: true,
     showWeight: true,
     showDescription: true,
   });
+
+  // Paper and card back are saved in this browser. The first render uses the
+  // defaults, so the server and the browser render the same thing.
+  const [paper, setPaper] = useState<PaperId>("letter");
+  const [backStyle, setBackStyle] = useState<BackStyle>("color");
+  useEffect(() => {
+    setPaper(readPaper());
+    setBackStyle(readBackStyle());
+  }, []);
+  const changePaper = (value: PaperId) => {
+    setPaper(value);
+    localStorage.setItem(PAPER_KEY, value);
+  };
+  const changeBackStyle = (value: BackStyle) => {
+    setBackStyle(value);
+    localStorage.setItem(BACK_STYLE_KEY, value);
+  };
+
+  const [progress, setProgress] = useState<{ phase: ProgressPhase; done: number; total: number } | null>(null);
+
+  /** Builds and downloads one part of the deck. Part numbers start at 1. */
+  const handleDownload = async (part: number) => {
+    const parts = deckParts(printDeck.length);
+    const range = parts[part - 1];
+    if (!range || progress) return;
+    setProgress({ phase: "artwork", done: 0, total: range[1] - range[0] });
+    try {
+      const result = await generateDeckPdf({
+        games: printDeck.slice(range[0], range[1]),
+        paper,
+        backStyle,
+        settings,
+        onProgress: (phase, done, total) => setProgress({ phase, done, total }),
+      });
+      downloadBlob(result.blob, deckFileName(bggUsername, part, parts.length));
+      toast.success(t.print.ready);
+      if (result.failedImages > 0) toast.error(format(t.print.failed_images, { n: result.failedImages }));
+      if (result.titlesWithLostCharacters > 0) toast.error(format(t.print.lost_characters, { n: result.titlesWithLostCharacters }));
+    } catch (error) {
+      console.error("PDF generation failed:", error);
+      toast.error(t.print.error);
+    } finally {
+      setProgress(null);
+    }
+  };
 
   // Restore the BGG username saved in this browser. No account is needed.
   useEffect(() => {
@@ -105,8 +144,13 @@ export default function Home() {
             <Sidebar
               settings={settings}
               onToggle={handleToggle}
+              paper={paper}
+              onPaperChange={changePaper}
+              backStyle={backStyle}
+              onBackStyleChange={changeBackStyle}
               deckCount={printDeck.length}
-              onPrint={handlePrint}
+              onDownload={handleDownload}
+              progress={progress}
               bggUsername={bggUsername}
               onOpenSettings={() => setIsSettingsOpen(true)}
             />
@@ -267,7 +311,7 @@ export default function Home() {
                 <div className="absolute -inset-8 bg-primary/10 blur-3xl opacity-50 group-hover:opacity-100 transition-opacity duration-500 rounded-full" />
                 <div className={`relative shadow-2xl transition-all duration-500 ${loadingDetails ? 'opacity-50 scale-95' : 'shadow-zinc-900/5 hover:shadow-primary/20 hover:-translate-y-2'}`}>
                   {selectedGame ? (
-                    <GameCard {...selectedGame} {...settings} />
+                    <CardPreview game={selectedGame} settings={settings} />
                   ) : (
                     <div className="w-[2.5in] h-[3.5in] bg-zinc-50 rounded-lg flex items-center justify-center border-2 border-dashed border-zinc-200 text-zinc-300 font-bold uppercase text-[10px] tracking-widest text-center px-12">
                         {t.dashboard.select_game}
@@ -302,10 +346,6 @@ export default function Home() {
             </div>
         </>
       )}
-
-      <div className="hidden">
-        <PrintView ref={contentRef} queue={printDeck} settings={settings} />
-      </div>
     </main>
   );
 }

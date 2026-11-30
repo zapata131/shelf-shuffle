@@ -70,19 +70,24 @@ export function PrintProvider({ children }: { children: React.ReactNode }) {
 
         const fetchedItems: NormalizedGame[] = [];
         const batchSize = 20;
+        let failedGames = 0;
 
         for (let i = 0; i < allToFetchIds.length; i += batchSize) {
           const batch = allToFetchIds.slice(i, i + batchSize);
           const ids = batch.join(",");
           const res = await fetch(`/api/bgg/game/${ids}`);
-          const data = await res.json();
+          const data = await res.json().catch(() => null);
 
-          if (Array.isArray(data)) {
+          // An error response is not a game. Skip the batch and keep going.
+          if (!res.ok || !data) {
+            failedGames += batch.length;
+          } else if (Array.isArray(data)) {
             fetchedItems.push(...data);
           } else {
             fetchedItems.push(data);
           }
         }
+        if (failedGames > 0) toast.error(`Could not add ${failedGames} games`);
 
         if (fetchedItems.length > 0) {
           saveToGameCache(fetchedItems);

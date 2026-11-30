@@ -18,11 +18,11 @@ export const translations = {
       },
       customize: {
         title: "2. Personaliza",
-        desc: "Activa diseñadores, artistas y peso con capas de glassmorfismo.",
+        desc: "Elige qué muestra cada carta: título, diseñador, artista, peso y descripción.",
       },
       print: {
         title: "3. Imprime",
-        desc: "Genera cuadrículas profesionales de 3x3 listas para fundas estándar de póker.",
+        desc: "Descarga un PDF con ocho cartas de tamaño póker por hoja y sus reversos, en Carta o A4.",
       },
       get_started: "Comenzar",
     },
@@ -40,7 +40,6 @@ export const translations = {
       account_settings: "Configuración",
       sign_out: "Cerrar Sesión",
       sign_in: "Ingresar para Guardar",
-      prepare_queue: "Preparar Deck de Impresión",
     },
     dashboard: {
       connect: "Conectar Biblioteca",
@@ -104,13 +103,6 @@ export const translations = {
       back_line: "Línea",
       back_none: "Ninguno",
     },
-    card: {
-      players: "Jugadores",
-      time: "Tiempo",
-      complexity: "Peso",
-      designer: "Diseño",
-      artist: "Arte",
-    }
   },
   en: {
     app: {
@@ -125,11 +117,11 @@ export const translations = {
       },
       customize: {
         title: "2. Customize",
-        desc: "Toggle designers, artists, and weights with glassmorphism overlays.",
+        desc: "Choose what each card shows: title, designer, artist, weight, and description.",
       },
       print: {
         title: "3. Print",
-        desc: "Generate professional 3x3 grids ready for standard poker sleeves.",
+        desc: "Download a PDF with eight poker-size cards per sheet and their backs, on Letter or A4.",
       },
       get_started: "Get Started",
     },
@@ -147,7 +139,6 @@ export const translations = {
       account_settings: "Settings",
       sign_out: "Sign Out",
       sign_in: "Sign In to Save",
-      prepare_queue: "Prepare Print Deck",
     },
     dashboard: {
       connect: "Connect Library",
@@ -211,13 +202,6 @@ export const translations = {
       back_line: "Line art",
       back_none: "None",
     },
-    card: {
-      players: "Players",
-      time: "Time",
-      complexity: "Weight",
-      designer: "Designer",
-      artist: "Artist",
-    }
   }
 };
 

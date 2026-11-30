@@ -31,9 +31,14 @@ function decodeEntities(str: string): string {
     .replace(/&ndash;/g, "-")
     .replace(/&mdash;/g, "—")
     .replace(/&hellip;/g, "...")
-    .replace(/&#039;/g, "'")
-    .replace(/&deg;/g, "°");
+    .replace(/&deg;/g, "°")
+    // Any other numeric entity, such as &#233; or &#xE9;.
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)));
 }
+
+/** The card fits whole sentences into about 210 characters, so 300 is enough to find a sentence end. */
+const DESCRIPTION_LENGTH = 300;
 
 /**
  * Strips HTML tags and decodes entities from game descriptions.
@@ -41,29 +46,31 @@ function decodeEntities(str: string): string {
 export function cleanBGGDescription(html?: string): string {
   if (!html) return "";
 
-  const stripped = html.replace(/<[^>]*>/g, "");
+  const stripped = String(html).replace(/<[^>]*>/g, "");
   const decoded = decodeEntities(stripped);
 
-  return decoded.trim().slice(0, 200);
+  return decoded.replace(/\s+/g, " ").trim().slice(0, DESCRIPTION_LENGTH);
 }
 
 /**
  * Normalizes BGG API response data into a standard application format.
+ * A value BGG does not provide is an empty string (or 0 for weight), and the card hides it.
  */
 export function normalizeBGGGame(item: any): NormalizedGame {
   const stats = item.statistics?.ratings;
 
-  const links = Array.isArray(item.link) ? item.link : [item.link];
-  const designer = links.find((l: any) => l["@_type"] === "boardgamedesigner")?.["@_value"] || "Unknown Designer";
-  const artist = links.find((l: any) => l["@_type"] === "boardgameartist")?.["@_value"] || "Unknown Artist";
+  const links = Array.isArray(item.link) ? item.link : item.link ? [item.link] : [];
+  const designer = links.find((l: any) => l["@_type"] === "boardgamedesigner")?.["@_value"] || "";
+  const artist = links.find((l: any) => l["@_type"] === "boardgameartist")?.["@_value"] || "";
 
-  const minPlayers = item.minplayers?.["@_value"];
-  const maxPlayers = item.maxplayers?.["@_value"];
-  const players = minPlayers === maxPlayers ? `${minPlayers}` : `${minPlayers}-${maxPlayers}`;
+  const minPlayers = Number(item.minplayers?.["@_value"]) || 0;
+  const maxPlayers = Number(item.maxplayers?.["@_value"]) || 0;
+  let players = "";
+  if (minPlayers && maxPlayers && minPlayers !== maxPlayers) players = `${minPlayers}-${maxPlayers}`;
+  else if (minPlayers || maxPlayers) players = `${minPlayers || maxPlayers}`;
 
-  const avgTime = item.playingtime?.["@_value"] || "N/A";
-  const rawWeight = stats?.averageweight?.["@_value"] || "0";
-  const weight = parseFloat(parseFloat(rawWeight).toFixed(1));
+  const minutes = Number(item.playingtime?.["@_value"]) || 0;
+  const weight = parseFloat((parseFloat(stats?.averageweight?.["@_value"] || "0") || 0).toFixed(1));
 
   let title = "Unknown Game";
   if (item.name) {
@@ -75,14 +82,14 @@ export function normalizeBGGGame(item: any): NormalizedGame {
   }
 
   return {
-    id: item["@_id"],
-    title: decodeEntities(title),
-    designer: decodeEntities(designer),
-    artist: decodeEntities(artist),
-    image: item.image,
+    id: String(item["@_id"]),
+    title: decodeEntities(String(title ?? "")),
+    designer: decodeEntities(String(designer)),
+    artist: decodeEntities(String(artist)),
+    image: typeof item.image === "string" ? item.image : "",
     description: cleanBGGDescription(item.description),
     players,
-    time: `${avgTime} min`,
+    time: minutes ? `${minutes} min` : "",
     weight,
   };
 }

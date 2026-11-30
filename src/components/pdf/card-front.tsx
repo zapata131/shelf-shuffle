@@ -73,7 +73,8 @@ export function CardFront({ card, settings, artwork, bleed, x, y }: CardFrontPro
         flexDirection: "column",
       }}
     >
-      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, backgroundColor: BACK_COLOR, position: "relative", overflow: "hidden" }}>
+      {/* Brand purple when there is no image. White behind an image, so transparent artwork stays clean. */}
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, backgroundColor: artwork ? "#ffffff" : BACK_COLOR, position: "relative", overflow: "hidden" }}>
         {artwork && (
           // eslint-disable-next-line jsx-a11y/alt-text -- PDF image, not an HTML element
           <Image
