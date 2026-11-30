@@ -86,6 +86,24 @@ export const translations = {
       updated: "Actualizado",
       email: "Correo Electrónico",
     },
+    print: {
+      download: "Descargar PDF",
+      part: "Parte {i} · cartas {from}–{to}",
+      loading_artwork: "Cargando imágenes {done}/{total}",
+      building: "Generando PDF…",
+      hint: "Imprime a doble cara al 100%.",
+      ready: "PDF listo. Imprime al 100% (tamaño real).",
+      failed_images: "Imágenes que no se pudieron cargar: {n}",
+      lost_characters: "Títulos con caracteres que no se pueden imprimir: {n}",
+      error: "No se pudo generar el PDF.",
+      paper: "Papel",
+      paper_letter: "Carta",
+      paper_a4: "A4",
+      back: "Reverso",
+      back_color: "Color",
+      back_line: "Línea",
+      back_none: "Ninguno",
+    },
     card: {
       players: "Jugadores",
       time: "Tiempo",
@@ -175,6 +193,24 @@ export const translations = {
       updated: "Updated",
       email: "Email Address",
     },
+    print: {
+      download: "Download PDF",
+      part: "Part {i} · cards {from}–{to}",
+      loading_artwork: "Loading artwork {done}/{total}",
+      building: "Building PDF…",
+      hint: "Print double-sided at 100% scale.",
+      ready: "PDF ready. Print at 100% scale (actual size).",
+      failed_images: "Images that could not be loaded: {n}",
+      lost_characters: "Titles with characters that can't be printed: {n}",
+      error: "Could not build the PDF.",
+      paper: "Paper",
+      paper_letter: "Letter",
+      paper_a4: "A4",
+      back: "Card back",
+      back_color: "Color",
+      back_line: "Line art",
+      back_none: "None",
+    },
     card: {
       players: "Players",
       time: "Time",
@@ -184,6 +220,11 @@ export const translations = {
     }
   }
 };
+
+/** Fills the {name} placeholders of a translated string. */
+export function format(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
+}
 
 type ContextProps = {
   lang: Language;
