@@ -1,4 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
+import { decodeEntities } from "./normalizer";
 
 const BGG_API_BASE = "https://boardgamegeek.com/xmlapi2";
 
@@ -65,7 +66,7 @@ export async function getBGGCollection(username: string): Promise<BGGCollectionI
     seen.add(id);
     result.push({
       id,
-      name: String(item.name?.["#text"] ?? item.name ?? ""),
+      name: decodeEntities(String(item.name?.["#text"] ?? item.name ?? "")),
       image: item.image || "",
       thumbnail: item.thumbnail || "",
       yearpublished: item.yearpublished,

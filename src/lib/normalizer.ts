@@ -13,7 +13,7 @@ export interface NormalizedGame {
 /**
  * Decodes common HTML entities and smart characters that appear in BGG data.
  */
-function decodeEntities(str: string): string {
+export function decodeEntities(str: string): string {
   if (!str) return "";
   return str
     .replace(/&quot;/g, '"')
