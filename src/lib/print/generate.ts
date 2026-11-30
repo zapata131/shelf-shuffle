@@ -1,7 +1,7 @@
 import { createElement, type ReactElement } from "react";
 import type { DocumentProps } from "@react-pdf/renderer";
 import type { NormalizedGame } from "@/lib/normalizer";
-import { artworkWidth, loadArtwork, releaseArtwork } from "./images";
+import { loadArtwork, releaseArtwork } from "./images";
 import { prepareCard } from "./prepare";
 import { loadMeasurer } from "./text-measure";
 import type { BackStyle, CardSettings, PaperId } from "./types";
@@ -37,7 +37,6 @@ export async function generateDeckPdf({ games, paper, backStyle, settings, onPro
 
   const artwork = await loadArtwork(
     cards.map((card) => card.imageUrl),
-    artworkWidth(settings),
     (done, total) => onProgress?.("artwork", done, total),
   );
 
@@ -57,7 +56,7 @@ export async function generateDeckPdf({ games, paper, backStyle, settings, onPro
     onProgress?.("pdf", 1, 1);
     return {
       blob,
-      failedImages: [...artwork.values()].filter((source) => source === null).length,
+      failedImages: [...artwork.values()].filter((loaded) => loaded === null).length,
       titlesWithLostCharacters: cards.filter((card) => card.titleLostCharacters).length,
     };
   } finally {

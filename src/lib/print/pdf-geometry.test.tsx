@@ -2,8 +2,8 @@ import * as mupdf from "mupdf";
 import { describe, expect, it } from "vitest";
 import { BLEED, CARD, layoutSheet } from "./geometry";
 import { TEXT_INSET_MM, DESCRIPTION_FONT_SIZE, DESCRIPTION_MAX_LINES } from "./prepare";
-import { renderDeck } from "./test-helpers";
-import type { PaperId } from "./types";
+import { bandedPng, renderDeck, solidPng } from "./test-helpers";
+import type { ArtworkMap, PaperId } from "./types";
 
 /**
  * Measures the real PDF. Each page is rasterised with MuPDF and the pixels are
@@ -183,6 +183,44 @@ describe.each(PAPERS)("deck PDF on %s", (paper) => {
         if (card.description) expect(description[i]).toBeGreaterThanOrEqual(1);
       });
     }
+  });
+});
+
+describe("cover artwork", () => {
+  // A banded image has red at its left edge and blue at its right edge. If the
+  // cover were cropped to fill the block, one or both bands would be cut off.
+  it.each([
+    ["wide", 400, 100],
+    ["tall", 100, 400],
+    ["square", 200, 200],
+  ])("shows a %s cover whole, inside the cut line", async (_shape, width, height) => {
+    const layout = layoutSheet("letter");
+    const slot = layout.cards[0];
+    const { cards } = await renderDeck({ paper: "letter", backStyle: "none" });
+    const card = cards[0];
+    const artwork: ArtworkMap = new Map([[card.imageUrl, { image: bandedPng(width, height), backdrop: solidPng(8, 8, [255, 255, 255]) }]]);
+    const { pdf } = await renderDeck({ paper: "letter", backStyle: "none", cards: [card], artwork });
+    const raster = rasterise(mupdf.Document.openDocument(pdf, "application/pdf").loadPage(0), 10);
+
+    let redLeft = Infinity, redRight = -Infinity, blueLeft = Infinity, blueRight = -Infinity, top = Infinity;
+    for (let y = slot.y - BLEED; y < slot.y + CARD.h; y += 0.1) {
+      for (let x = slot.x - BLEED; x < slot.x + CARD.w + BLEED; x += 0.1) {
+        const [r, g, b] = colorAt(raster, x, y);
+        if (r > 200 && g < 60 && b < 60) { redLeft = Math.min(redLeft, x); redRight = Math.max(redRight, x); top = Math.min(top, y); }
+        if (b > 200 && g < 60 && r < 60) { blueLeft = Math.min(blueLeft, x); blueRight = Math.max(blueRight, x); }
+      }
+    }
+    // Both bands are there, in order, and the same width: nothing was cropped.
+    expect(redLeft).toBeLessThan(blueLeft);
+    expect(Math.abs(redRight - redLeft - (blueRight - blueLeft))).toBeLessThan(0.4);
+    // The cover keeps its shape.
+    const coverWidth = blueRight - redLeft;
+    expect(coverWidth / 10 / (redRight - redLeft)).toBeGreaterThan(0.85);
+    expect(coverWidth / 10 / (redRight - redLeft)).toBeLessThan(1.15);
+    // The cover sits 2 mm inside the cut line on the left, right and top.
+    expect(redLeft).toBeGreaterThanOrEqual(slot.x + 2 - 0.2);
+    expect(blueRight).toBeLessThanOrEqual(slot.x + CARD.w - 2 + 0.2);
+    expect(top).toBeGreaterThanOrEqual(slot.y + 2 - 0.2);
   });
 });
 

@@ -4,39 +4,38 @@ import { createElement, useEffect, useRef, useState } from "react";
 import type { NormalizedGame } from "@/lib/normalizer";
 import { useTranslation } from "@/lib/i18n";
 import { CARD } from "@/lib/print/geometry";
-import { artworkWidth, fetchArtwork } from "@/lib/print/images";
+import { fetchArtwork, revokeArtwork } from "@/lib/print/images";
 import { prepareCard } from "@/lib/print/prepare";
 import { loadMeasurer } from "@/lib/print/text-measure";
-import type { CardSettings } from "@/lib/print/types";
+import type { Artwork, CardSettings } from "@/lib/print/types";
 
 /** On-screen size, the same as the old card: 2.5 in by 3.5 in at 96 px per inch. */
 const WIDTH_PX = 240;
 const HEIGHT_PX = 336;
 const PT_PER_MM = 72 / 25.4;
 
-// Loaded artwork, keyed by image URL and width. The least recently used entry is dropped at 20.
-const artworkCache = new Map<string, string | null>();
+// Loaded artwork, keyed by image URL. The least recently used entry is dropped at 20.
+const artworkCache = new Map<string, Artwork>();
 const CACHE_SIZE = 20;
 
-async function cachedArtwork(url: string, width: number): Promise<string | null> {
+async function cachedArtwork(url: string): Promise<Artwork | null> {
   if (!url) return null;
-  const key = `${width}|${url}`;
-  if (artworkCache.has(key)) {
-    const hit = artworkCache.get(key)!;
-    artworkCache.delete(key);
-    artworkCache.set(key, hit);
+  const hit = artworkCache.get(url);
+  if (hit) {
+    artworkCache.delete(url);
+    artworkCache.set(url, hit);
     return hit;
   }
-  const source = await fetchArtwork(url, width);
+  const artwork = await fetchArtwork(url);
   // A failed load is not cached, so the next redraw tries again.
-  if (source === null) return null;
-  artworkCache.set(key, source);
+  if (artwork === null) return null;
+  artworkCache.set(url, artwork);
   if (artworkCache.size > CACHE_SIZE) {
     const [oldestKey, oldest] = artworkCache.entries().next().value!;
     artworkCache.delete(oldestKey);
-    if (oldest) URL.revokeObjectURL(oldest);
+    revokeArtwork(oldest);
   }
-  return source;
+  return artwork;
 }
 
 let pdfjsReady: Promise<typeof import("pdfjs-dist")> | null = null;
@@ -61,7 +60,7 @@ async function drawCard(game: NormalizedGame, settings: CardSettings, isStale: (
   ]);
   registerFonts();
   const card = prepareCard(game, measurer);
-  const artwork = await cachedArtwork(card.imageUrl, artworkWidth(settings));
+  const artwork = await cachedArtwork(card.imageUrl);
   if (isStale()) return null;
 
   const page = createElement(

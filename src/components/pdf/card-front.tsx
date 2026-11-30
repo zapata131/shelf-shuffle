@@ -3,10 +3,13 @@ import type { ReactNode } from "react";
 import { BACK_COLOR } from "@/lib/print/back-pattern";
 import { CARD } from "@/lib/print/geometry";
 import { DESCRIPTION_FONT_SIZE, DESCRIPTION_LINE_HEIGHT, DESCRIPTION_MAX_LINES, TEXT_INSET_MM } from "@/lib/print/prepare";
-import type { CardSettings, PreparedCard } from "@/lib/print/types";
+import type { Artwork, CardSettings, PreparedCard } from "@/lib/print/types";
 import { ArtistIcon, DesignerIcon, PlayersIcon, TimeIcon, WeightIcon } from "./icons";
 
 export const mm = (value: number) => (value * 72) / 25.4;
+
+/** The cover stays this far inside the cut line, so a cut that lands slightly off never clips it. */
+const COVER_INSET_MM = 2;
 
 const INK = "#1d1929";
 const MUTED = "#5b5470";
@@ -15,8 +18,8 @@ const FONT = "Montserrat";
 interface CardFrontProps {
   card: PreparedCard;
   settings: CardSettings;
-  /** A source the PDF library can load, or null to show the plain colour block. */
-  artwork: string | null;
+  /** The loaded cover and its blurred backdrop, or null to show the plain colour block. */
+  artwork: Artwork | null;
   /** Millimetres of artwork past the cut line. 0 draws the card at cut size. */
   bleed: number;
   /** Top-left corner of the bleed rectangle on the page, in millimetres. */
@@ -73,14 +76,29 @@ export function CardFront({ card, settings, artwork, bleed, x, y }: CardFrontPro
         flexDirection: "column",
       }}
     >
-      {/* Brand purple when there is no image. White behind an image, so transparent artwork stays clean. */}
+      {/*
+        The whole cover is shown, never cropped. A blurred, enlarged copy of it fills
+        the rest of the block and runs into the bleed. With no image, the block is brand purple.
+      */}
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, backgroundColor: artwork ? "#ffffff" : BACK_COLOR, position: "relative", overflow: "hidden" }}>
-        {artwork && (
+        {artwork?.backdrop && (
           // eslint-disable-next-line jsx-a11y/alt-text -- PDF image, not an HTML element
-          <Image
-            src={artwork}
-            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 0%" }}
-          />
+          <Image src={artwork.backdrop} style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+        )}
+        {artwork && (
+          <View
+            style={{
+              position: "absolute",
+              top: mm(bleed + COVER_INSET_MM),
+              left: mm(bleed + COVER_INSET_MM),
+              right: mm(bleed + COVER_INSET_MM),
+              // With no text below, the block runs to the bottom of the card, bleed included.
+              bottom: mm(hasText ? COVER_INSET_MM : bleed + COVER_INSET_MM),
+            }}
+          >
+            {/* eslint-disable-next-line jsx-a11y/alt-text -- PDF image, not an HTML element */}
+            <Image src={artwork.image} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+          </View>
         )}
       </View>
 

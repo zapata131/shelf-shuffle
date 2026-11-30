@@ -27,5 +27,12 @@ export interface PreparedCard {
   titleLostCharacters: boolean;
 }
 
-/** Image URL to a source the PDF library can load. Null is a failed load. */
-export type ArtworkMap = Map<string, string | null>;
+/** Sources the PDF library can load: the cover, and a blurred copy to sit behind it. */
+export interface Artwork {
+  image: string;
+  /** Null when the blurred copy could not be made. The card then shows white behind the cover. */
+  backdrop: string | null;
+}
+
+/** Image URL to its loaded artwork. Null is a failed load. */
+export type ArtworkMap = Map<string, Artwork | null>;

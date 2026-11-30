@@ -12,7 +12,7 @@
 ## 💎 The "Catalog Deck" Experience
 Every game becomes one poker-size card (63.5 × 88.9 mm), delivered as a print-ready PDF:
 
-- **Card front**: Box artwork on top, then the title, players, playing time, weight, a short description that ends on a full sentence, and the designer and artist.
+- **Card front**: The whole box cover on top, over a blurred copy of itself, so no cover is ever cropped. Below it, then the title, players, playing time, weight, a short description that ends on a full sentence, and the designer and artist.
 - **Card back**: A La Matatena jack pattern in color, a black-and-white line-art version for mono printers, or no back at all.
 - **Eight cards per sheet**: A 4 × 2 landscape grid on Letter or A4, with 3 mm gutters, 1.5 mm of bleed, and cut marks.
 - **Double-sided**: Each sheet of fronts is followed by a sheet of backs that lines up with it, whichever edge your printer flips on.

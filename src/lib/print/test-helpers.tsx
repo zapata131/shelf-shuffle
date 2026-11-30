@@ -23,7 +23,11 @@ function crc32(bytes: Uint8Array): number {
 }
 
 /** A solid-colour PNG as a data URI. */
-export function solidPng(width: number, height: number, [r, g, b]: [number, number, number]): string {
+export function solidPng(width: number, height: number, color: [number, number, number]): string {
+  return pngFromPixels(width, height, () => color);
+}
+
+function pngFromPixels(width: number, height: number, colorAt: (x: number) => [number, number, number]): string {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
     const length = Buffer.alloc(4);
@@ -37,7 +41,7 @@ export function solidPng(width: number, height: number, [r, g, b]: [number, numb
   header.writeUInt32BE(height, 4);
   header.set([8, 2, 0, 0, 0], 8);
   const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3)]);
-  for (let x = 0; x < width; x++) row.set([r, g, b], 1 + x * 3);
+  for (let x = 0; x < width; x++) row.set(colorAt(x), 1 + x * 3);
   const pixels = Buffer.concat(Array.from({ length: height }, () => row));
   const png = Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -49,6 +53,12 @@ export function solidPng(width: number, height: number, [r, g, b]: [number, numb
 }
 
 export const CYAN: [number, number, number] = [0, 255, 255];
+
+/** A PNG with a red band on the left edge and a blue band on the right edge, green between. */
+export function bandedPng(width: number, height: number): string {
+  const band = Math.round(width / 10);
+  return pngFromPixels(width, height, (x) => (x < band ? [255, 0, 0] : x >= width - band ? [0, 0, 255] : [0, 200, 0]));
+}
 
 let prepared: Promise<PreparedCard[]> | null = null;
 
@@ -70,10 +80,13 @@ export async function renderDeck(options: {
   settings?: CardSettings;
   debugBoxes?: boolean;
   cards?: PreparedCard[];
+  artwork?: ArtworkMap;
 }): Promise<{ pdf: Buffer; cards: PreparedCard[] }> {
   const cards = options.cards ?? (await fixtureCards());
+  // By default the cover and its backdrop are the same solid colour, so the whole block is that colour.
   const cyan = solidPng(64, 64, CYAN);
-  const artwork: ArtworkMap = new Map(cards.filter((c) => c.imageUrl).map((c) => [c.imageUrl, cyan]));
+  const artwork: ArtworkMap =
+    options.artwork ?? new Map(cards.filter((c) => c.imageUrl).map((c) => [c.imageUrl, { image: cyan, backdrop: cyan }]));
   const pdf = await renderToBuffer(
     <DeckDocument
       cards={cards}

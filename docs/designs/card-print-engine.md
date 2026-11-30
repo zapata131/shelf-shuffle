@@ -127,9 +127,9 @@ The solution has four parts:
 *   No card text is smaller than 7 pt (2.5 mm).
 *   The card description ends at the end of a sentence. When the first
     sentence alone doesn't fit, it ends at a word boundary with an ellipsis.
-*   Square and portrait artwork prints at about 300 dpi when the source image
-    is large enough. Landscape artwork prints at a lower resolution. See
-    [Artwork loading](#artwork-loading).
+*   The whole game cover is always visible, whatever its shape. Nothing is
+    cropped.
+*   Artwork prints at 300 dpi or more when the source image is large enough.
 *   The preview and the printed card come from the same component.
 
 ## Non-goals
@@ -452,7 +452,7 @@ block shown, a two-line title, and a five-line description:
 
 Block | Gap before | Height | Content
 :---- | :--------- | :----- | :------
-Artwork | None | 44.1 mm or more | Full card width. Extends into the top, left, and right bleed. Scaled to cover the block and anchored to the top of the image.
+Artwork | None | 44.1 mm or more | Full card width. Extends into the top, left, and right bleed. Shows the whole cover over a blurred copy of itself.
 Title | 2.5 mm | 4.4 mm per line | Montserrat Bold, 11 pt, line height 12.5 pt, one or two lines, then an ellipsis.
 Stats row | 1.5 mm | 4.5 mm | Players, playing time, and weight, in that order.
 Description | 2 mm | 3.35 mm per line | Montserrat Regular, 7.5 pt, line height 9.5 pt, up to five lines.
@@ -489,9 +489,15 @@ Rules:
     If every item in a row is hidden, the row and its gap are dropped.
 *   **All switches off.** With no title, description, or credits, the card
     still shows artwork and the stats row.
+*   **Cover and backdrop.** The artwork block has two layers. The front
+    layer is the whole cover, scaled to fit inside the block without
+    cropping, and centered. It stays 2 mm inside the cut line at the top,
+    left, and right, and 2 mm above the text, so a cut that lands slightly
+    off never clips it. The back layer is a blurred copy of the same image,
+    scaled to fill the block and the bleed. A cover of any shape is
+    readable in full, and the space around it is filled with its own colors.
 *   **No artwork.** A brand-purple (`#8367c7`) block fills the artwork area.
-    Behind an image the block is white, so artwork with transparent areas
-    stays clean.
+    If the blurred copy can't be made, the block is white behind the cover.
 *   The linen texture, watermark, and blur of the old card are removed. They
     never printed.
 
@@ -659,37 +665,38 @@ image optimizer. The app already uses the optimizer for thumbnails, and
 
 `ENCODED_IMAGE_URL` is the image URL, percent-encoded. It is a BGG URL, or a
 path that starts with `/` for a local file such as a fixture image. `WIDTH` is
-828 or 1080.
+always 828.
 
 *   The request sends `Accept: image/jpeg,image/png`. The optimizer then
     returns JPEG or PNG, which are the formats the PDF library reads.
-*   `WIDTH` is 828 when the description is shown and 1080 when it is hidden.
-    With the description shown, the artwork block is usually shorter than
-    it is wide, so a square image is scaled to the 66.5 mm width: 828 pixels
-    gives 316 dpi. With the description hidden, the artwork can fill the
-    card, and a square image is scaled to the 91.9 mm height: 1080 pixels
-    gives 298 dpi.
-*   The optimizer's width parameter sets the image width only. A landscape
-    image is scaled to the height of the artwork block and cropped at the
-    sides, so it prints at a lower resolution: about 170 dpi to 260 dpi for
-    a 16:9 image, depending on how tall the artwork block is. Most box
-    covers are square or portrait.
-*   The optimizer doesn't enlarge small images.
-*   Both widths and quality 75 are Next.js defaults. The design relies on
+*   The whole cover is shown, so it is never wider than the 63.5 mm card.
+    828 pixels across 63.5 mm is 331 dpi, and a cover that is drawn smaller
+    prints at a higher resolution. The optimizer doesn't enlarge small
+    images.
+*   828 and quality 75 are Next.js defaults. The design relies on
     `next.config.ts` not overriding `deviceSizes` or `qualities`.
+*   **Blurred copy.** After an image loads, the browser draws it on a canvas
+    12 pixels wide, then enlarges it in three steps to 324 pixels. Shrinking
+    and enlarging blurs the image in every browser, with no canvas filter. A
+    25% white veil is drawn over it so the sharp cover stands out. The result
+    is a JPEG of a few kilobytes. A transparent image is drawn over white
+    first.
 *   At most four images load at the same time.
 *   A load fails when the response status isn't 200, when the content type
     isn't `image/jpeg` or `image/png`, or after 20 seconds. A game with an
     empty image URL isn't requested and doesn't count as a failure.
-*   A loaded image is kept as a blob URL, which is a string the PDF library
-    accepts as an image source. This was checked in the app.
+*   The loaded cover and its blurred copy are kept as blob URLs, which are
+    strings the PDF library accepts as image sources. This was checked in
+    the app.
 
 ```ts
-type ArtworkMap = Map<string, string | null>;   // Image URL to blob URL. Null is a failure.
+interface Artwork { image: string; backdrop: string | null }
+type ArtworkMap = Map<string, Artwork | null>;   // Image URL to artwork. Null is a failure.
 
-function artworkWidth(settings: CardSettings): 828 | 1080;
+const ARTWORK_WIDTH = 828;
+function fetchArtwork(url: string): Promise<Artwork | null>;
 function loadArtwork(
-  urls: string[], width: number, onProgress?: (done: number, total: number) => void,
+  urls: string[], onProgress?: (done: number, total: number) => void,
 ): Promise<ArtworkMap>;
 function releaseArtwork(map: ArtworkMap): void;   // Revokes the blob URLs.
 ```
@@ -708,19 +715,15 @@ interface CardPreviewProps {
 }
 ```
 
-*   It prepares the card, loads its artwork at `artworkWidth(settings)`,
-    builds a one-page PDF whose page is one card at cut size, and draws that
+*   It prepares the card, loads its artwork, builds a one-page PDF whose page is one card at cut size, and draws that
     page on a `<canvas>` with `pdfjs-dist`.
 *   The canvas is 240 × 336 CSS pixels, the size of the old card. Its backing
     store is multiplied by the device pixel ratio.
 *   It rebuilds when the game or a switch changes.
-*   It keeps loaded artwork in a module-level map with the image URL and the
-    width as the key. The map holds 20 entries. When it is full, the least
-    recently used entry is removed and its blob URL is revoked.
-*   Four of the five switches don't change the artwork width, so they reuse
-    the loaded image. The **Description** switch changes the width between
-    828 and 1080, so the first time it is toggled for a game, the image is
-    fetched again.
+*   It keeps loaded artwork in a module-level map with the image URL as the
+    key. The map holds 20 entries. When it is full, the least recently used
+    entry is removed and its blob URLs are revoked. A switch change reuses
+    the loaded image.
 *   The canvas keeps showing the previous card until the next one is drawn.
     Each rebuild has a sequence number, and a result that is no longer the
     latest is discarded.
@@ -986,6 +989,11 @@ version that was approved:
     dynamic import.
 *   `CardFront` and `CardBack` take their position on the page as `x` and
     `y`, in addition to the properties in the plan.
+*   The artwork block shows the whole cover over a blurred copy of itself,
+    at the author's request. The approved version scaled the image to fill
+    the block and cropped what didn't fit. Because the cover is never wider
+    than the card, one image width is enough, and the second width of 1080
+    was removed.
 *   The lint totals after the work are 13 errors and 2 warnings. The 13
     errors are the ones that existed before, in files this work didn't
     create.
@@ -1004,8 +1012,6 @@ version that was approved:
 
 *   **Chinese, Japanese, and Korean titles**: Load a font for those scripts
     only when a deck needs it. Each such font is several megabytes.
-*   **Landscape artwork**: Read each image's shape after the first load and
-    request landscape images at a larger width.
 *   **Private collections**: Accept a BGG collection export file for
     collections that the BGG API doesn't return.
 *   **Background generation**: Move PDF generation to a web worker so the page
@@ -1192,8 +1198,11 @@ Step | What it does | Files
     millimeter. Three checks:
     *   With `debugBoxes`: four pages, the page size, and every magenta edge
         within 0.1 mm of `layoutSheet`, on front and back pages.
-    *   With real cards, where the test maps every image URL to a solid cyan
-        PNG as a data URI. The no-image fixture is skipped. Sample points
+    *   With a banded test image in three shapes (wide, tall, and square):
+        both edge bands are visible and equally wide, so the cover wasn't
+        cropped, and the cover sits 2 mm inside the cut line.
+    *   With real cards, where the test maps every cover and backdrop to a
+        solid cyan PNG as a data URI. The no-image fixture is skipped. Sample points
         stay 2 mm away from every cut line, where cut marks are drawn. At the
         top of each card, and at the outer left and right edges of the grid,
         the pixel 0.2 mm inside the bleed edge is cyan and the pixel 0.2 mm
