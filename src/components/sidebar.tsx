@@ -1,11 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { SwatchBook, User, Info, Scale, Type, LogOut, LogIn, Settings as SettingsIcon } from "lucide-react";
+import { SwatchBook, User, Info, Scale, Type, Settings as SettingsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/lib/supabase";
-import { AuthModal } from "./auth-modal";
-import { SettingsModal } from "./settings-modal";
 import { useTranslation } from "@/lib/i18n";
 
 interface SidebarProps {
@@ -19,9 +15,7 @@ interface SidebarProps {
   onToggle: (key: string) => void;
   deckCount: number;
   onPrint: () => void;
-  session?: any;
-  profile?: any;
-  onUpdateBGG?: (newUsername: string) => Promise<void>;
+  bggUsername?: string;
   onOpenSettings?: () => void;
 }
 
@@ -30,19 +24,10 @@ export function Sidebar({
   onToggle,
   deckCount, 
   onPrint,
-  session,
-  profile,
-  onUpdateBGG,
+  bggUsername,
   onOpenSettings
 }: SidebarProps) {
   const { t } = useTranslation();
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-
-  const handleLogout = async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
-  };
-
   const controls = [
     { id: "showTitle", label: t.sidebar.controls.title, icon: Type },
     { id: "showDesigner", label: t.sidebar.controls.designer, icon: User },
@@ -53,11 +38,6 @@ export function Sidebar({
 
   return (
     <div className="w-64 bg-white/50 backdrop-blur-xl border-r border-zinc-200 h-screen p-6 flex flex-col gap-8 shadow-sm">
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-      />
-
       <div>
         <h1 className="text-xl font-bold text-primary tracking-tight mb-1">{t.app.title}</h1>
         <p className="text-xs text-zinc-500 font-medium uppercase tracking-[0.1em]">{t.sidebar.engine}</p>
@@ -98,49 +78,27 @@ export function Sidebar({
       </div>
 
       <div className="mt-auto space-y-4">
-        {/* User Profile Section */}
-        <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-100 shadow-inner">
-          {session ? (
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs uppercase border border-primary/10">
-                  {session.user.email?.charAt(0)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-black text-zinc-900 truncate">{profile?.bgg_username || "..."}</p>
-                  <p className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider truncate">{t.sidebar.member}</p>
-                </div>
+        {/* BGG username and settings */}
+        {bggUsername && (
+          <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-100 shadow-inner flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs uppercase border border-primary/10">
+                {bggUsername.charAt(0)}
               </div>
-
-              <div className="h-px bg-zinc-200 w-full" />
-
-              <div className="flex flex-col gap-1">
-                <button
-                  onClick={onOpenSettings}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500 hover:text-primary hover:bg-primary/5 rounded-xl transition-all group"
-                >
-                  <SettingsIcon size={14} className="group-hover:rotate-45 transition-transform" />
-                  {t.sidebar.account_settings}
-                </button>
-                <button
-                  onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all group"
-                >
-                  <LogOut size={14} className="group-hover:-translate-x-1 transition-transform" />
-                  {t.sidebar.sign_out}
-                </button>
-              </div>
+              <p className="flex-1 min-w-0 text-xs font-black text-zinc-900 truncate">{bggUsername}</p>
             </div>
-          ) : (
+
+            <div className="h-px bg-zinc-200 w-full" />
+
             <button
-              onClick={() => setIsAuthModalOpen(true)}
-                className="w-full flex items-center justify-center gap-2 py-3 text-[10px] font-bold uppercase tracking-widest text-primary hover:bg-primary/5 rounded-xl border border-primary/10 transition-colors"
+              onClick={onOpenSettings}
+              className="w-full flex items-center gap-3 px-3 py-2.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500 hover:text-primary hover:bg-primary/5 rounded-xl transition-all group"
             >
-              <LogIn size={14} />
-                {t.sidebar.sign_in}
+              <SettingsIcon size={14} className="group-hover:rotate-45 transition-transform" />
+              {t.sidebar.account_settings}
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
         <button
           onClick={onPrint}

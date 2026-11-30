@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { LogIn, LayoutGrid, Zap, Printer } from "lucide-react";
+import { ArrowRight, LayoutGrid, Zap, Printer } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 
 interface LandingViewProps {
@@ -55,7 +55,7 @@ export function LandingView({ onStart }: LandingViewProps) {
             onClick={onStart}
             className="px-12 py-5 bg-primary text-white rounded-2xl font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/30 hover:bg-primary/90 hover:scale-105 transition-all flex items-center gap-3"
           >
-            <LogIn size={20} />
+            <ArrowRight size={20} />
             {t.landing.get_started}
           </button>
           <a

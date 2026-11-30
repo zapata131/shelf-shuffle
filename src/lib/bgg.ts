@@ -39,7 +39,7 @@ async function fetchWithRetry(url: string, attempts = 0): Promise<Response> {
 }
 
 export async function getBGGCollection(username: string): Promise<BGGCollectionItem[]> {
-  const url = `${BGG_API_BASE}/collection?username=${username}&own=1`;
+  const url = `${BGG_API_BASE}/collection?username=${encodeURIComponent(username)}&own=1`;
   const response = await fetchWithRetry(url);
 
   if (!response.ok) {
@@ -55,13 +55,23 @@ export async function getBGGCollection(username: string): Promise<BGGCollectionI
 
   const items = Array.isArray(jsonData.items.item) ? jsonData.items.item : [jsonData.items.item];
 
-  return items.map((item: any) => ({
-    id: item["@_objectid"],
-    name: item.name["#text"] || item.name,
-    image: item.image,
-    thumbnail: item.thumbnail,
-    yearpublished: item.yearpublished,
-  }));
+  // BGG data is uneven: numeric titles parse as numbers, some games have no
+  // artwork, and a game owned twice is listed twice.
+  const seen = new Set<string>();
+  const result: BGGCollectionItem[] = [];
+  for (const item of items) {
+    const id = String(item["@_objectid"]);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    result.push({
+      id,
+      name: String(item.name?.["#text"] ?? item.name ?? ""),
+      image: item.image || "",
+      thumbnail: item.thumbnail || "",
+      yearpublished: item.yearpublished,
+    });
+  }
+  return result;
 }
 
 export async function getBGGGameDetails(ids: string | string[]) {

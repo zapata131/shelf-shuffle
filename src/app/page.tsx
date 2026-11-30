@@ -6,14 +6,12 @@ import Image from "next/image";
 import { GameCard } from "@/components/game-card";
 import { PrintView } from "@/components/print-view";
 import { SettingsModal } from "@/components/settings-modal";
-import { Search, Loader2, Plus, Minus, Check, RefreshCw, LogIn, LayoutGrid, Zap, Printer } from "lucide-react";
+import { Search, Loader2, Plus, Minus, Check, RefreshCw } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import { BGGCollectionItem } from "@/lib/bgg";
 import { NormalizedGame } from "@/lib/normalizer";
 import { cn } from "@/lib/utils";
 import { loadGameCache, saveToGameCache } from "@/lib/cache";
-import { supabase } from "@/lib/supabase";
-import { AuthModal } from "@/components/auth-modal";
 import { useLibrary } from "@/lib/contexts/library-context";
 import { usePrint } from "@/lib/contexts/print-context";
 import { motion, AnimatePresence } from "framer-motion";
@@ -21,15 +19,15 @@ import { useTranslation } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LandingView } from "@/components/landing-view";
 
+const USERNAME_KEY = "shelf_shuffle_bgg_username";
+
 export default function Home() {
   const { t } = useTranslation();
-  const [session, setSession] = useState<any>(null);
-  const [profile, setProfile] = useState<any>(null);
+  const [bggUsername, setBggUsername] = useState("");
+  const [started, setStarted] = useState(false);
   const [bggInput, setBggInput] = useState("");
   const [search, setSearch] = useState("");
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [savingUsername, setSavingUsername] = useState(false);
 
   const {
     collection,
@@ -55,7 +53,7 @@ export default function Home() {
   const contentRef = useRef<HTMLDivElement>(null);
   const handlePrint = useReactToPrint({
     contentRef: contentRef,
-    documentTitle: `${t.app.title}_${profile?.bgg_username || 'Collection'}`,
+    documentTitle: `${t.app.title}_${bggUsername || 'Collection'}`,
   });
 
   const [settings, setSettings] = useState({
@@ -66,57 +64,24 @@ export default function Home() {
     showDescription: true,
   });
 
-  // Auth & Profile Listener
+  // Restore the BGG username saved in this browser. No account is needed.
   useEffect(() => {
-    if (!supabase) return;
-
-    supabase.auth.getSession().then(({ data: { session } }: { data: { session: any } }) => {
-      setSession(session);
-      if (session) fetchProfile(session.user.id);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
-      setSession(session);
-      if (session) fetchProfile(session.user.id);
-      else {
-        setProfile(null);
-        clearCollection();
-      }
-    });
-
-    return () => subscription.unsubscribe();
+    const saved = localStorage.getItem(USERNAME_KEY);
+    if (saved) {
+      setBggUsername(saved);
+      fetchCollection(saved);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchProfile = async (userId: string) => {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", userId)
-      .single();
-
-    if (data) {
-      setProfile(data);
-      if (data.bgg_username) {
-        fetchCollection(data.bgg_username);
-      }
-    }
-  };
-
   const updateBGGUsername = async (newUsername?: string) => {
-    const targetUsername = newUsername || bggInput;
-    if (!session || !targetUsername) return;
+    const targetUsername = (newUsername || bggInput).trim();
+    if (!targetUsername) return;
 
-    setSavingUsername(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ bgg_username: targetUsername })
-      .eq("id", session.user.id);
-
-    if (!error) {
-      setProfile({ ...profile, bgg_username: targetUsername });
-      fetchCollection(targetUsername);
-    }
-    setSavingUsername(false);
+    localStorage.setItem(USERNAME_KEY, targetUsername);
+    setBggUsername(targetUsername);
+    clearCollection();
+    await fetchCollection(targetUsername);
   };
 
   const handleToggle = (key: string) => {
@@ -130,40 +95,34 @@ export default function Home() {
 
   return (
     <main className="flex min-h-screen bg-background text-foreground overflow-hidden">
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-      />
       <LanguageSwitcher />
 
-      {!session ? (
-        <LandingView onStart={() => setIsAuthModalOpen(true)} />
+      {!bggUsername && !started ? (
+        <LandingView onStart={() => setStarted(true)} />
       ) : (
-        /* AUTHENTICATED DASHBOARD */
+        /* DASHBOARD */
         <>
             <Sidebar
               settings={settings}
               onToggle={handleToggle}
               deckCount={printDeck.length}
               onPrint={handlePrint}
-              session={session}
-              profile={profile}
-              onUpdateBGG={updateBGGUsername}
+              bggUsername={bggUsername}
               onOpenSettings={() => setIsSettingsOpen(true)}
             />
 
             <SettingsModal
+              key={bggUsername}
               isOpen={isSettingsOpen}
               onClose={() => setIsSettingsOpen(false)}
-              currentUsername={profile?.bgg_username || ""}
-              email={session?.user?.email}
+              currentUsername={bggUsername}
               onUpdate={updateBGGUsername}
             />
 
             <div className="w-80 bg-white border-r border-zinc-200 flex flex-col h-screen shadow-inner">
               <div className="p-6 border-b border-zinc-100">
 
-                {!profile?.bgg_username ? (
+                {!bggUsername ? (
                   /* SETUP: Ask for BGG Username */
                   <div className="space-y-4">
                     <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-widest">{t.dashboard.connect}</h3>
@@ -177,10 +136,10 @@ export default function Home() {
                       />
                       <button
                         onClick={() => updateBGGUsername()}
-                        disabled={loading || savingUsername || !bggInput}
+                        disabled={loading || !bggInput.trim()}
                         className="w-full bg-zinc-900 text-white py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-zinc-800 transition-all disabled:opacity-50"
                       >
-                        {loading || savingUsername ? "..." : t.dashboard.sync_button}
+                        {loading ? "..." : t.dashboard.sync_button}
                       </button>
                     </div>
                   </div>
@@ -190,10 +149,10 @@ export default function Home() {
                       <div className="flex items-center justify-between mb-2">
                       <div>
                           <h3 className="text-[10px] font-bold text-zinc-400 uppercase tracking-[0.2em] mb-1">{t.dashboard.library_label}</h3>
-                        <p className="text-sm font-black text-zinc-900 italic uppercase truncate max-w-[120px]">{profile.bgg_username}</p>
+                        <p className="text-sm font-black text-zinc-900 italic uppercase truncate max-w-[120px]">{bggUsername}</p>
                       </div>
                       <button
-                        onClick={() => fetchCollection()}
+                        onClick={() => fetchCollection(bggUsername)}
                         disabled={loading}
                           title={t.dashboard.refresh_collection}
                         className="p-2 hover:bg-primary/5 rounded-lg text-zinc-400 hover:text-primary transition-all disabled:opacity-50"
@@ -252,12 +211,15 @@ export default function Home() {
                   >
                     {inQueue && <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary shadow-[2px_0_10px_rgba(131,103,199,0.5)] z-10" />}
                     <div className="w-12 h-12 rounded-lg overflow-hidden bg-zinc-100 flex-shrink-0 border border-zinc-100 shadow-sm transition-transform group-hover:scale-105 relative">
-                        <Image
-                          src={item.thumbnail}
-                          alt={item.name}
-                          fill
-                          className="object-cover"
-                        />
+                        {item.thumbnail && (
+                          <Image
+                            src={item.thumbnail}
+                            alt={item.name}
+                            fill
+                            sizes="48px"
+                            className="object-cover"
+                          />
+                        )}
                       {inQueue && (
                         <div className="absolute inset-0 bg-primary/20 backdrop-blur-[1px] flex items-center justify-center">
                           <Check className="text-white drop-shadow-md" size={16} />
