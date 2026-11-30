@@ -1,7 +1,7 @@
-import { G, Path, Svg, View } from "@react-pdf/renderer";
+import { Circle, G, Path, Svg, View } from "@react-pdf/renderer";
 import {
   BACK_COLOR, BACK_JACKS, JACK_BOX, JACK_PATH, JACK_SPAN,
-  LINE_COLOR, LINE_JACKS, LINE_JACK_PATHS, LINE_WIDTH,
+  LINE_COLOR, LINE_DOTS, LINE_JACKS, LINE_JACK_PATHS, LINE_WIDTH,
 } from "@/lib/print/back-pattern";
 import { CARD } from "@/lib/print/geometry";
 import { mm } from "./card-front";
@@ -20,7 +20,8 @@ const place = (j: { x: number; y: number; size: number; angle: number }) =>
 
 /**
  * One card back, drawn as vector paths so it prints sharp.
- * "color" is filled jacks on brand purple. "line" is black outlines on white.
+ * "color" is filled jacks on brand purple. "line" is black on white: outlined jacks,
+ * a few small solid ones, and bouncing balls with dotted trails.
  * The pattern is larger than the bleed rectangle; the wrapping view clips it.
  */
 export function CardBack({ style, bleed, x, y }: CardBackProps) {
@@ -44,7 +45,7 @@ export function CardBack({ style, bleed, x, y }: CardBackProps) {
               <G key={i} transform={place(jack)}>
                 <Path
                   d={LINE_JACK_PATHS[jack.variant]}
-                  fill="none"
+                  fill={jack.filled ? LINE_COLOR : "none"}
                   stroke={LINE_COLOR}
                   // The stroke is scaled with the jack, so divide to keep every outline the same weight.
                   strokeWidth={LINE_WIDTH / (jack.size / JACK_SPAN)}
@@ -52,6 +53,14 @@ export function CardBack({ style, bleed, x, y }: CardBackProps) {
                 />
               </G>
             ))}
+        {style === "line" &&
+          LINE_DOTS.map((dot, i) =>
+            dot.filled ? (
+              <Circle key={`d${i}`} cx={dot.x} cy={dot.y} r={dot.r} fill={LINE_COLOR} />
+            ) : (
+              <Circle key={`d${i}`} cx={dot.x} cy={dot.y} r={dot.r} fill="none" stroke={LINE_COLOR} strokeWidth={LINE_WIDTH} />
+            ),
+          )}
       </Svg>
     </View>
   );

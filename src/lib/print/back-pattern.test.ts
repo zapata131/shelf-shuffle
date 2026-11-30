@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BACK_JACKS, JACK_PATH, LINE_JACKS, LINE_JACK_PATHS } from "./back-pattern";
+import { BACK_JACKS, JACK_PATH, LINE_DOTS, LINE_JACKS, LINE_JACK_PATHS } from "./back-pattern";
 
 function twinOf<T extends { x: number; y: number; size: number; angle: number }>(jack: T, all: T[]): T | undefined {
   return all.find(
@@ -33,7 +33,22 @@ describe("line-art back", () => {
       const twin = twinOf(jack, LINE_JACKS);
       expect(twin).toBeDefined();
       expect(twin!.variant).toBe(jack.variant);
+      expect(twin!.filled).toBe(jack.filled);
       expect(jack.variant).toBeLessThan(LINE_JACK_PATHS.length);
+    }
+  });
+
+  it("fills only the smallest jacks, to save ink", () => {
+    const smallest = Math.min(...LINE_JACKS.map((jack) => jack.size));
+    for (const jack of LINE_JACKS) expect(jack.filled).toBe(jack.size === smallest);
+  });
+
+  it("has balls and trail dots that are point-symmetric and clear of the jacks", () => {
+    expect(LINE_DOTS.filter((dot) => !dot.filled).length).toBeGreaterThanOrEqual(4);
+    for (const dot of LINE_DOTS) {
+      const twin = LINE_DOTS.find((other) => Math.abs(other.x + dot.x) < 0.011 && Math.abs(other.y + dot.y) < 0.011);
+      expect(twin).toMatchObject({ r: dot.r, filled: dot.filled });
+      for (const jack of LINE_JACKS) expect(Math.hypot(jack.x - dot.x, jack.y - dot.y)).toBeGreaterThan(jack.size / 2);
     }
   });
 

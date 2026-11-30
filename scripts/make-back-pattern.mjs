@@ -3,7 +3,8 @@
 //
 // Two backs are built from the La Matatena jack icon (la-matatena/.github/assets/matatena-icon.svg):
 //   colour: filled jacks in four sizes and four purples, scattered on brand purple
-//   line:   a sparser scatter of outlined jacks with a hand-drawn wobble, black on white
+//   line:   a sparser scatter of outlined jacks with a hand-drawn wobble, black on white,
+//           with a few small solid jacks and the bouncing balls of the game, each with a dotted trail
 // Both are point-symmetric about the card centre, so a back looks the same upside down.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -22,11 +23,16 @@ function rng(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 }
 
-/** Scatters jacks in the top half, largest first, keeping centres apart, then mirrors them. */
-function scatter(seed, tiers, spacing) {
+/**
+ * Scatters jacks in the top half, largest first, keeping centres apart, then mirrors them.
+ * `taken` is jacks that are already on the card. `blocked` says where else a jack may not go.
+ * Only the new jacks are returned.
+ */
+function scatter(seed, tiers, spacing, taken = [], blocked = () => false) {
   const rnd = rng(seed);
-  const placed = [];
+  const placed = [...taken];
   const clear = (x, y, size) =>
+    !blocked(x, y, size) &&
     placed.every((p) => Math.hypot(p.x - x, p.y - y) > (p.size + size) * spacing && Math.hypot(-p.x - x, -p.y - y) > (p.size + size) * spacing) &&
     Math.hypot(2 * x, 2 * y) > size * spacing * 2;
   for (const tier of tiers) {
@@ -39,7 +45,7 @@ function scatter(seed, tiers, spacing) {
       made++;
     }
   }
-  return placed.flatMap((j) => [j, { ...j, x: -j.x, y: -j.y, angle: j.angle + 180 }]);
+  return placed.slice(taken.length).flatMap((j) => [j, { ...j, x: -j.x, y: -j.y, angle: j.angle + 180 }]);
 }
 
 /** Blends a colour over the background, so the PDF needs no transparency. */
@@ -77,22 +83,87 @@ export function build(jackPath) {
 
   const linePaths = [11, 23, 37, 53].map((seed) => wobble(jackPath, seed));
   const lineRnd = rng(99);
-  const half = scatter(4711, [
+  // The large jacks go first, then the balls and their trails, then the small jacks around both.
+  const large = scatter(4711, [
     { size: 20, n: 3 },
     { size: 12, n: 7 },
-    { size: 7, n: 12 },
   ], 0.56);
+  const dots = bounces(large);
+  const onDot = (x, y, size) => dots.some((d) => Math.hypot(d.x - x, d.y - y) < size * 0.5 + d.r + 0.8);
+  const small = scatter(815, [
+    { size: 7, n: 10 },
+    { size: 4, n: 9, filled: true },
+  ], 0.56, large, onDot);
+  const half = [...large, ...small];
   // Twins share a variant, so the back stays point-symmetric.
   const line = [];
   for (let i = 0; i < half.length; i += 2) {
     const variant = Math.floor(lineRnd() * linePaths.length);
-    for (const j of [half[i], half[i + 1]]) line.push({ x: round(j.x, 2), y: round(j.y, 2), size: j.size, angle: norm(j.angle), variant });
+    for (const j of [half[i], half[i + 1]]) {
+      line.push({ x: round(j.x, 2), y: round(j.y, 2), size: j.size, angle: norm(j.angle), variant, filled: Boolean(j.tier.filled) });
+    }
   }
-  return { color, linePaths, line };
+  return { color, linePaths, line, dots };
+}
+
+const BALL_RADIUS = 2.2;
+/** A ball is kept only if at least this many dots of its trail are clear and on the card. */
+const MIN_TRAIL = 9;
+const BALLS_PER_HALF = 3;
+/** One hop of a bouncing ball: its length and its height, in millimetres. */
+const HOP = { length: 9, height: 5 };
+
+/**
+ * The balls of the game of jacks, each with a dotted trail of the bounces that
+ * brought it there. A ball is an outlined circle. A trail is solid dots that
+ * shrink with distance. A ball is placed only where it and most of its trail
+ * are clear of the jacks given, of the other balls and trails, and of the card
+ * edge. Everything is placed in the top half and mirrored, like the jacks.
+ */
+function bounces(jacks) {
+  const rnd = rng(2024);
+  const clearOfJacks = (x, y, margin) => jacks.every((j) => Math.hypot(j.x - x, j.y - y) > j.size * 0.5 + margin);
+  const balls = [];
+  const clearOfBalls = (x, y, margin) =>
+    balls.every((b) => Math.hypot(b.x - x, b.y - y) > margin && Math.hypot(-b.x - x, -b.y - y) > margin);
+
+  const dots = [];
+  const clearOfDots = (x, y, margin) =>
+    dots.every((d) => Math.hypot(d.x - x, d.y - y) > d.r + margin && Math.hypot(-d.x - x, -d.y - y) > d.r + margin);
+  const onCard = (x, y) => Math.abs(x) < 63.5 / 2 - 2 && Math.abs(y) < 88.9 / 2 - 2;
+
+  for (let tries = 0; tries < 40000 && balls.length < BALLS_PER_HALF; tries++) {
+    const x = (rnd() - 0.5) * (W - 10);
+    const y = -2 - rnd() * (H / 2 - 8);
+    // The ball is at the top of a hop. The trail runs back along the hops before it.
+    const heading = rnd() * 2 * Math.PI;
+    if (!clearOfJacks(x, y, BALL_RADIUS + 0.8) || !clearOfBalls(x, y, 16) || !clearOfDots(x, y, BALL_RADIUS + 0.8)) continue;
+
+    const along = { x: Math.cos(heading), y: Math.sin(heading) };
+    // "Up" is the side of the path that points to the top of the card.
+    const up = along.x > 0 ? { x: along.y, y: -along.x } : { x: -along.y, y: along.x };
+    const trail = [];
+    // Checked against the other trails only: dots of one trail sit close together.
+    for (let k = 1; k <= 11; k++) {
+      const t = 0.5 + k * 0.17;
+      const lift = HOP.height * (Math.abs(Math.sin(Math.PI * t)) - 1);
+      const dx = x - along.x * (t - 0.5) * HOP.length + up.x * lift;
+      const dy = y - along.y * (t - 0.5) * HOP.length + up.y * lift;
+      if (Math.hypot(dx - x, dy - y) < BALL_RADIUS + 0.9) continue;
+      // The trail stays in the top half, so it never meets its own mirror image.
+      if (dy > -1.5 || !onCard(dx, dy)) continue;
+      if (!clearOfJacks(dx, dy, 1) || !clearOfBalls(dx, dy, BALL_RADIUS + 0.9) || !clearOfDots(dx, dy, 3.5)) continue;
+      trail.push({ x: dx, y: dy, r: round(0.62 - k * 0.028, 2), filled: true });
+    }
+    if (trail.length < MIN_TRAIL) continue;
+    balls.push({ x, y });
+    dots.push({ x, y, r: BALL_RADIUS, filled: false }, ...trail);
+  }
+  return dots.flatMap((d) => [d, { ...d, x: -d.x, y: -d.y }]).map((d) => ({ x: round(d.x, 2), y: round(d.y, 2), r: d.r, filled: d.filled }));
 }
 
 function emit(jackPath) {
-  const { color, linePaths, line } = build(jackPath);
+  const { color, linePaths, line, dots } = build(jackPath);
   const rows = (items) => items.map((j) => `  ${JSON.stringify(j).replace(/"(\w+)":/g, "$1: ").replace(/,/g, ", ")},`).join("\n");
   return `// Generated by scripts/make-back-pattern.mjs. Do not edit by hand.
 
@@ -109,7 +180,10 @@ export const LINE_WIDTH = 0.3;
 
 /** Position is in millimetres from the card centre. Size is the width of the shape in millimetres. */
 export interface ColorJack { x: number; y: number; size: number; angle: number; color: string }
-export interface LineJack { x: number; y: number; size: number; angle: number; variant: number }
+/** A filled line-art jack is solid. The others are outlines. */
+export interface LineJack { x: number; y: number; size: number; angle: number; variant: number; filled: boolean }
+/** A circle on the line-art back. Outlined is a ball. Filled is a dot of a ball's trail. */
+export interface LineDot { x: number; y: number; r: number; filled: boolean }
 
 /** Colour back: ${color.length} filled jacks. */
 export const BACK_JACKS: ColorJack[] = [
@@ -121,9 +195,14 @@ export const LINE_JACK_PATHS: string[] = [
 ${linePaths.map((p) => `  "${p}",`).join("\n")}
 ];
 
-/** Line-art back: ${line.length} outlined jacks. */
+/** Line-art back: ${line.length} jacks. The smallest are solid, the rest are outlines. */
 export const LINE_JACKS: LineJack[] = [
 ${rows(line)}
+];
+
+/** Line-art back: ${dots.filter((d) => !d.filled).length} bouncing balls and the dotted trails behind them. */
+export const LINE_DOTS: LineDot[] = [
+${rows(dots)}
 ];
 `;
 }
@@ -131,6 +210,6 @@ ${rows(line)}
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = path.join(root, "src/lib/print/back-pattern.ts");
   writeFileSync(out, emit(JACK_PATH));
-  const { color, line } = build(JACK_PATH);
-  console.log(`wrote ${out}: ${color.length} colour jacks, ${line.length} line jacks`);
+  const { color, line, dots } = build(JACK_PATH);
+  console.log(`wrote ${out}: ${color.length} colour jacks, ${line.length} line jacks, ${dots.length} line dots`);
 }
