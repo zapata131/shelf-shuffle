@@ -1219,7 +1219,7 @@ Step | What it does | Files
 #### 22. `src/lib/print/images.ts` (Create)
 
 *   **Type / Scope**: TypeScript module, browser.
-*   **Proposed changes**: Export `artworkWidth`, `loadArtwork`, and
+*   **Proposed changes**: Export `fetchArtwork`, `makeBackdrop`, `loadArtwork`, and
     `releaseArtwork` as described in [Artwork loading](#artwork-loading).
 
 #### 23. `src/lib/print/generate.ts` (Create)
