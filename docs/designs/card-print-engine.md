@@ -1,7 +1,7 @@
 # Card and print engine
 
 *   **Author:** José Luis Zapata
-*   **Status:** Proposed
+*   **Status:** Approved and implemented
 *   **Date:** 2026-11-30
 
 --------------------------------------------------------------------------------
@@ -15,7 +15,8 @@ out, and keep them as a deck that you can shuffle to choose what to play.
 This design replaces the card component and the print path. The app generates a
 PDF file with exact page dimensions instead of printing a web page. Each sheet
 holds eight cards. Every sheet of card fronts is followed by a sheet of card
-backs, so the file prints double-sided.
+backs, so the file prints double-sided. You choose the paper, and you choose
+the back: a color pattern, a black-and-white line-art pattern, or no back.
 
 A PDF fixes the page size inside the file, so the layout no longer depends on
 the browser's print settings. You still print the PDF, and a print dialog can
@@ -174,7 +175,7 @@ item in the [verification plan](#verification-plan).
 ### CUJ 2: Download a deck and print it double-sided
 
 *   **Given**: Your deck has 11 games, the paper setting is **Letter**, and
-    **Card backs** is on.
+    **Card back** is **Color**.
 *   **When**: You click **Download PDF**.
 *   **Then**: The sidebar shows progress while artwork loads. The browser
     downloads one PDF file with four landscape Letter pages: fronts 1 to 8,
@@ -190,7 +191,16 @@ item in the [verification plan](#verification-plan).
 *   **Then**: The PDF pages measure 297 mm × 210 mm. The cards are the same
     size as on Letter, and the grid is centered on the page.
 
-### CUJ 4: A game has no artwork
+### CUJ 4: Print on a black-and-white printer
+
+*   **Given**: Your deck has eight games.
+*   **When**: You set **Card back** to **Line art** and click **Download
+    PDF**.
+*   **Then**: The back sheet has outlined jacks in black on white, with no
+    color and no solid areas. With **Card back** set to **None**, the PDF has
+    front sheets only.
+
+### CUJ 5: A game has no artwork
 
 *   **Given**: Your deck includes a game with no image on BGG, or the image
     fails to load.
@@ -198,7 +208,7 @@ item in the [verification plan](#verification-plan).
 *   **Then**: The PDF is still generated. That card shows a plain brand-purple
     block where the artwork goes. A message reports how many images failed.
 
-### CUJ 5: Download a large deck
+### CUJ 6: Download a large deck
 
 *   **Given**: Your deck has 250 games.
 *   **When**: You look at the sidebar.
@@ -213,7 +223,7 @@ item in the [verification plan](#verification-plan).
 ```mermaid
 flowchart TD
     Deck["Deck of games (print context)"] --> Gen["generate.ts"]
-    Settings["Settings: paper, card backs, five switches"] --> Gen
+    Settings["Settings: paper, card back, five switches"] --> Gen
     Gen --> Prep["prepare.ts: fit text to the card"]
     Gen --> Img["images.ts: load artwork"]
     Img --> Opt["/_next/image (same origin)"]
@@ -365,8 +375,9 @@ where the paper is waste: the gutters, and the strip outside the outer cards.
     `100 mm · A4 · 100%`. It names the paper the file was made for and has no
     translated words.
 
-**Back field.** On a back sheet, one brand-purple rectangle covers the grid
-plus 5 mm on every side.
+**Back field.** On a color back sheet, one brand-purple rectangle covers the
+grid plus 5 mm on every side. A line-art back sheet has no field, because its
+background is white paper.
 
 **Card order.** Cards fill the sheet left to right, then top to bottom. Empty
 slots on the last front sheet are left blank.
@@ -426,7 +437,10 @@ shift:
     1.85 mm past the outer cut lines there. A4 and the top and bottom edges
     of both papers have the full 5 mm.
 
-When **Card backs** is off, the PDF contains front sheets only.
+The line-art back needs no back field: its background is unprinted paper, so
+a shift can't expose anything.
+
+When **Card back** is **None**, the PDF contains front sheets only.
 
 ### Card front
 
@@ -476,6 +490,8 @@ Rules:
 *   **All switches off.** With no title, description, or credits, the card
     still shows artwork and the stats row.
 *   **No artwork.** A brand-purple (`#8367c7`) block fills the artwork area.
+    Behind an image the block is white, so artwork with transparent areas
+    stays clean.
 *   The linen texture, watermark, and blur of the old card are removed. They
     never printed.
 
@@ -576,12 +592,23 @@ function prepareCard(game: NormalizedGame, measurer: Measurer): PreparedCard;
 
 ### Card back
 
-The back is the "mixed sizes" pattern: jacks in four sizes and four tones,
-scattered on brand purple (`#8367c7`).
+There are two backs. Both are scatters of jacks, both are point-symmetric,
+and both are drawn as vector paths.
 
-*   `back-pattern.ts` is a data file. It exports the jack's SVG path, and a
-    fixed list of 142 jacks. Each jack has a position in millimeters from the
-    card center, a size, a rotation in degrees, and a color.
+*   **Color**: filled jacks in four sizes and four tones, on brand purple
+    (`#8367c7`). This is the "mixed sizes" pattern.
+*   **Line art**: a sparser scatter of outlined jacks, black on white, for
+    black-and-white printers and for saving ink. The outline is bent by a
+    smooth wave so that it looks drawn by hand. There are four bent versions
+    of the outline, and each jack uses one of them. Every outline is 0.3 mm
+    wide, whatever the size of the jack.
+
+*   `back-pattern.ts` is a data file. It exports the jack's SVG path, a
+    fixed list of 142 jacks for the color back, four bent outlines, and a
+    fixed list of 44 jacks for the line-art back. Each jack has a position
+    in millimeters from the card center, a size, and a rotation in degrees.
+    A color jack also has a color. A line-art jack has the number of its
+    outline.
 *   The size of a jack is the width of its shape. The path sits in a 64-unit
     box and its shape spans 56 units, so the scale is the size divided by 56.
 *   The list is point-symmetric: every jack has a twin at the opposite
@@ -593,21 +620,31 @@ scattered on brand purple (`#8367c7`).
 *   The colors are opaque. Transparency makes some printer drivers convert
     the page to an image.
 
+The color back:
+
 Tier | Size | Jacks per back | Color
 :--- | :--- | :------------- | :----
 Large | 19 mm | 8 | `#6a4fb3`
 Medium | 11 mm | 28 | `#9c82e0`
-Small | 6 mm | 48 | `#c0afeb`
+Small | 6 mm | 48 | `#c1afeb`
 Tiny | 3.4 mm | 58 | `#cdc2e9`
+
+The line-art back:
+
+Tier | Size | Jacks per back
+:--- | :--- | :-------------
+Large | 20 mm | 6
+Medium | 12 mm | 14
+Small | 7 mm | 24
 
 `scripts/make-back-pattern.mjs` generated the data file once, from the icon
 path in the separate `la-matatena` repository
 (`.github/assets/matatena-icon.svg`) and a seeded scatter. The script holds
 its own copy of the path. The app never runs it.
 
-Both files already exist from the mockup spike. The author commits them as
-they are in step 2. They aren't rewritten from this document, which is why the
-seed and the placement rules aren't listed here.
+The author wrote the script and committed both files in step 2. The seeds and
+the placement rules are in the script, not in this document. A test confirms
+that the color back matches the mockup that was approved.
 
 ### Artwork loading
 
@@ -692,6 +729,8 @@ interface CardPreviewProps {
     details. `CardPreview` is rendered only when a game is selected.
 *   If a build fails, the preview shows the "Could not build the PDF."
     message in place of the canvas.
+*   An image that fails to load isn't kept in the map, so the next redraw
+    tries again.
 *   There is no delay before a rebuild. With the artwork already loaded, a
     rebuild was measured at under 100 ms.
 
@@ -708,7 +747,7 @@ interface CardSettings {
 interface GenerateOptions {
   games: NormalizedGame[];        // At most PART_SIZE games.
   paper: PaperId;
-  includeBacks: boolean;
+  backStyle: BackStyle;           // "color", "line", or "none".
   settings: CardSettings;
   onProgress?: (phase: "artwork" | "pdf", done: number, total: number) => void;
 }
@@ -721,7 +760,9 @@ interface GenerateResult {
 
 const PART_SIZE = 240;
 function generateDeckPdf(options: GenerateOptions): Promise<GenerateResult>;
+function deckParts(count: number): [number, number][];   // Start and end of each part.
 function deckFileName(username: string, part: number, partCount: number): string;
+function downloadBlob(blob: Blob, fileName: string): void;
 ```
 
 *   The function skips any entry that has no `id` or no `title`, prepares the
@@ -742,18 +783,22 @@ function deckFileName(username: string, part: number, partCount: number): string
 
 ### Settings and controls
 
-`CardSettings`, `PaperId`, `PreparedCard`, and `ArtworkMap` live in
-`src/lib/print/types.ts`. The five-switch shape is written inline in three
+`CardSettings`, `PaperId`, `BackStyle`, `PreparedCard`, and `ArtworkMap` live
+in `src/lib/print/types.ts`. The storage keys, the paper default, and the
+functions that read the saved values live in `src/lib/print/settings.ts`. The five-switch shape is written inline in three
 files today, and they switch to the shared type.
 
 Two settings are added:
 
 Setting | Control | Values | Local storage key
 :------ | :------ | :----- | :----------------
-**Paper** | Two-button segmented control | `letter`, `a4` | `shelf_shuffle_paper`
-**Card backs** | Switch, styled like the five existing ones | `1`, `0` | `shelf_shuffle_card_backs`
+**Paper** | Two-option control | `letter`, `a4` | `shelf_shuffle_paper`
+**Card back** | Three-option control | `color`, `line`, `none` | `shelf_shuffle_back_style`
 
-*   The page renders first with `letter` and backs on, then reads local
+Each control is a group of native radio buttons inside a `<fieldset>`, styled
+as one segmented control.
+
+*   The page renders first with `letter` and the color back, then reads local
     storage in an effect, the same way `src/lib/i18n.tsx` reads the language.
 *   With nothing stored, the paper default comes from the region in
     `navigator.language`. It is `a4`, except for these regions, which use
@@ -808,15 +853,18 @@ Key | English | Spanish
 `paper` | Paper | Papel
 `paper_letter` | Letter | Carta
 `paper_a4` | A4 | A4
-`card_backs` | Card backs | Reversos
+`back` | Card back | Reverso
+`back_color` | Color | Color
+`back_line` | Line art | Línea
+`back_none` | None | Ninguno
 
 ### Test page
 
 `/dev/sheet` is an existing developer page. It renders a sheet from the
 fixture games, which are hard-coded sample games in `src/lib/fixtures.ts`,
 with no BGG username and no BGG request. It changes to call `generateDeckPdf`
-with the fixtures and show the file in an `<iframe>`, with a paper switch and
-a download link.
+with the fixtures and show the file in an `<iframe>`, with a paper choice, a
+card back choice, and a download link.
 
 ## Alternatives considered
 
@@ -920,6 +968,27 @@ a download link.
     restores the old card and print path.
 
 --------------------------------------------------------------------------------
+
+### Changes made during implementation
+
+The design above describes what was built. These points differ from the
+version that was approved:
+
+*   **Card back** became a three-way choice (color, line art, none) at the
+    author's request, replacing the on-off **Card backs** switch.
+*   `vitest` is version 3, not the latest. Version 5 requires a newer
+    `@types/node` than the project uses.
+*   Files that the plan didn't list: `src/lib/print/settings.ts` and its
+    test, `src/lib/print/test-helpers.tsx`, `src/lib/normalizer.test.ts`, and
+    `scripts/render-sample.test.tsx`, which renders sample sheets to PNG for
+    a visual check and isn't part of `npm test`.
+*   `createMeasurer` returns a promise, because it loads `fontkit` with a
+    dynamic import.
+*   `CardFront` and `CardBack` take their position on the page as `x` and
+    `y`, in addition to the properties in the plan.
+*   The lint totals after the work are 13 errors and 2 warnings. The 13
+    errors are the ones that existed before, in files this work didn't
+    create.
 
 ### Additional resources
 
@@ -1057,8 +1126,9 @@ Step | What it does | Files
 
 *   **Type / Scope**: TypeScript data, generated by file 12.
 *   **Proposed changes**: Committed by the author as generated. It exports `JACK_PATH`, `JACK_BOX` (64), `JACK_SPAN`
-    (56), `BACK_COLOR` (`#8367c7`), the `Jack` type, and `BACK_JACKS`, the
-    list of 142 jacks.
+    (56), `BACK_COLOR` (`#8367c7`), `BACK_JACKS` (142 jacks), and for the
+    line-art back `LINE_JACK_PATHS`, `LINE_JACKS` (44 jacks), `LINE_COLOR`,
+    and `LINE_WIDTH`.
 
 #### 14. `src/lib/print/back-pattern.test.ts` (Create)
 
@@ -1098,18 +1168,19 @@ Step | What it does | Files
 #### 19. `src/components/pdf/card-back.tsx` (Create)
 
 *   **Type / Scope**: PDF component.
-*   **Proposed changes**: `CardBack` takes `bleed: number`. It draws
-    `BACK_JACKS` on `BACK_COLOR`, clipped to the bleed rectangle.
+*   **Proposed changes**: `CardBack` takes `style: "color" | "line"`,
+    `bleed`, and a position. It draws `BACK_JACKS` on `BACK_COLOR`, or
+    `LINE_JACKS` as outlines on white, clipped to the bleed rectangle.
 
 #### 20. `src/components/pdf/deck-document.tsx` (Create)
 
 *   **Type / Scope**: PDF component.
 *   **Proposed changes**: `DeckDocument` takes `cards: PreparedCard[]`,
     `artwork: ArtworkMap`, `paper: PaperId`, `settings: CardSettings`,
-    `includeBacks: boolean`, and `debugBoxes?: boolean`. For each chunk of
+    `backStyle: BackStyle`, and `debugBoxes?: boolean`. For each chunk of
     eight cards it adds a front page with the cards, the 44 cut marks, and
-    the ruler. With `includeBacks`, it then adds a back page with the back
-    field and eight backs. With `debugBoxes`, each card front and each card
+    the ruler. Unless `backStyle` is `none`, it then adds a back page with
+    eight backs, and with the back field for the color back. With `debugBoxes`, each card front and each card
     back is replaced by a magenta rectangle at cut size on a white page, and
     the back field isn't drawn.
 
@@ -1129,9 +1200,12 @@ Step | What it does | Files
         outside is white. Between two neighboring cards with artwork, the
         gutter is cyan across its full width. Next to an empty slot, the
         pixel 0.2 mm outside the bleed edge is white.
-    *   With real cards: every text line reported by `mupdf` lies at least
-        3.5 mm inside the left, right, and bottom cut lines of its card, and
-        no card has more than five description lines.
+    *   With real cards: no dark ink lies in the 3.5 mm border at the left,
+        right, and bottom of a card. The check reads pixels, because the text
+        boxes that `mupdf` reports are wider than the ink.
+    *   With real cards: no card has more than five description lines.
+    *   For each back style: the page count is right, and the line-art back
+        sheet contains no color.
 
 #### 22. `src/lib/print/images.ts` (Create)
 
@@ -1217,8 +1291,8 @@ Step | What it does | Files
 
 *   **Type / Scope**: React component.
 *   **Proposed changes**: Use the shared `CardSettings` type. Add the
-    **Paper** control, the **Card backs** switch, the part buttons, the
-    progress label, and the help text. The properties become:
+    **Paper** control, the **Card back** control, the part buttons, the
+    progress line, and the help text. The properties become:
 
     ```ts
     interface SidebarProps {
@@ -1226,8 +1300,8 @@ Step | What it does | Files
       onToggle: (key: string) => void;
       paper: PaperId;
       onPaperChange: (paper: PaperId) => void;
-      includeBacks: boolean;
-      onIncludeBacksChange: (value: boolean) => void;
+      backStyle: BackStyle;
+      onBackStyleChange: (style: BackStyle) => void;
       deckCount: number;
       onDownload: (part: number) => void;        // Part numbers start at 1.
       progress: { phase: "artwork" | "pdf"; done: number; total: number } | null;
