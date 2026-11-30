@@ -1,72 +1,107 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowRight, LayoutGrid, Zap, Printer } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
+import Image from "next/image";
+import { cn } from "@/lib/utils";
+import { JackMark } from "@/components/card-art";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
 interface LandingViewProps {
   onStart: () => void;
 }
 
+const CARD_SIZE = { width: 600, height: 840 };
+
+/** Fronts rendered by scripts/render-landing-cards.test.tsx with the card the PDF prints. */
+const FRONTS = [
+  { src: "/landing/cascadia.jpg", title: "Cascadia", position: "left-[15%] top-[2%] -rotate-12" },
+  { src: "/landing/brass-birmingham.jpg", title: "Brass: Birmingham", position: "left-[49%] top-0 rotate-[9deg]" },
+  { src: "/landing/wingspan.jpg", title: "Wingspan", position: "left-[2%] top-[40%] -rotate-6" },
+  { src: "/landing/everdell.jpg", title: "Everdell", position: "left-[32%] top-[43%] rotate-1" },
+  { src: "/landing/ark-nova.jpg", title: "Ark Nova", position: "left-[62%] top-[40%] rotate-6" },
+];
+
+const card = "absolute w-[36%] rounded-[4%] shadow-float ring-1 ring-line";
+
+/** A few finished cards on the table, two behind and three in front. */
+function CardSpread() {
+  return (
+    <div className="relative aspect-[10/9] w-full">
+      {FRONTS.map((front) => (
+        <Image
+          key={front.src}
+          src={front.src}
+          alt={front.title}
+          {...CARD_SIZE}
+          sizes="(min-width: 1024px) 240px, 36vw"
+          priority
+          className={cn(card, "h-auto", front.position)}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function LandingView({ onStart }: LandingViewProps) {
   const { t } = useTranslation();
+  const steps = [t.landing.sync, t.landing.customize, t.landing.print];
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-8 bg-[radial-gradient(circle_at_50%_50%,rgba(131,103,199,0.08)_0%,transparent_50%)]">
+    <div className="flex min-h-screen w-full flex-col">
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6">
+        <p className="flex items-center gap-2 text-base font-semibold text-ink">
+          <JackMark className="size-5 text-accent" />
+          {t.app.title}
+        </p>
+        <LanguageSwitcher />
+      </header>
+
       <motion.div
-        initial={{ opacity: 0, y: 30 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-4xl w-full text-center space-y-12"
+        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-6 py-12 lg:grid-cols-[5fr_6fr] lg:gap-16"
       >
-        <div className="space-y-4">
-          <h1 className="text-6xl font-black text-carbon-suave tracking-tight italic uppercase">
-            Shelf <span className="text-primary not-italic">Shuffler</span>
+        <div>
+          <h1 className="text-balance text-4xl font-medium leading-[1.05] tracking-[-0.02em] text-ink sm:text-5xl">
+            {t.landing.headline}
           </h1>
-          <p className="text-xl text-zinc-500 font-medium max-w-2xl mx-auto leading-relaxed">
-            {t.app.slogan}
-          </p>
-        </div>
+          <p className="mt-6 max-w-md text-lg leading-7 text-ink-2">{t.app.slogan}</p>
 
-        {/* How it Works Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {[
-            { icon: LayoutGrid, title: t.landing.sync.title, desc: t.landing.sync.desc },
-            { icon: Zap, title: t.landing.customize.title, desc: t.landing.customize.desc },
-            { icon: Printer, title: t.landing.print.title, desc: t.landing.print.desc }
-          ].map((step, i) => (
-            <motion.div
-              key={step.title}
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.2 + i * 0.1 }}
-              className="p-8 bg-white border border-zinc-100 rounded-3xl shadow-sm hover:shadow-xl hover:border-primary/20 transition-all group"
-            >
-              <div className="w-14 h-14 bg-primary/5 rounded-2xl flex items-center justify-center text-primary mb-6 mx-auto group-hover:scale-110 group-hover:bg-primary group-hover:text-white transition-all">
-                <step.icon size={28} />
-              </div>
-              <h3 className="text-lg font-bold text-zinc-900 mb-2">{step.title}</h3>
-              <p className="text-sm text-zinc-500 font-medium">{step.desc}</p>
-            </motion.div>
-          ))}
-        </div>
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            <button type="button" onClick={onStart} className="btn btn-accent h-11 px-5 text-base">
+              {t.landing.get_started}
+              <ArrowRight size={18} strokeWidth={1.5} />
+            </button>
+            <span className="text-sm text-ink-3">{t.landing.no_account}</span>
+          </div>
 
-        <div className="pt-8 flex flex-col items-center gap-4">
-          <button
-            onClick={onStart}
-            className="px-12 py-5 bg-primary text-white rounded-2xl font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/30 hover:bg-primary/90 hover:scale-105 transition-all flex items-center gap-3"
-          >
-            <ArrowRight size={20} />
-            {t.landing.get_started}
-          </button>
+          <ol className="mt-12 space-y-4 border-t border-line pt-8">
+            {steps.map((step, i) => (
+              <li key={step.title} className="flex gap-4">
+                <span className="w-4 shrink-0 font-mono text-xs leading-5 text-ink-3">{i + 1}</span>
+                <div>
+                  <h2 className="text-sm font-medium leading-5 text-ink">{step.title}</h2>
+                  <p className="text-sm leading-5 text-ink-2">{step.desc}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
           <a
             href="https://boardgamegeek.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="opacity-30 grayscale hover:opacity-100 transition-all duration-500 hover:scale-105"
+            className="mt-10 inline-block opacity-60 transition-opacity hover:opacity-100"
           >
-            <img src="/bgg-powered.png" alt="Powered by BGG" className="h-10 object-contain" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/bgg-powered.png" alt={t.app.powered_by} className="h-8 object-contain" />
           </a>
         </div>
+
+        <CardSpread />
       </motion.div>
     </div>
   );

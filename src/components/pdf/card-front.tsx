@@ -1,8 +1,11 @@
-import { Image, Text, View } from "@react-pdf/renderer";
+import { Image, Path, Svg, Text, View } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
-import { BACK_COLOR } from "@/lib/print/back-pattern";
+import { BACK_COLOR, JACK_PATH } from "@/lib/print/back-pattern";
 import { CARD } from "@/lib/print/geometry";
-import { DESCRIPTION_FONT_SIZE, DESCRIPTION_LINE_HEIGHT, DESCRIPTION_MAX_LINES, TEXT_INSET_MM } from "@/lib/print/prepare";
+import {
+  CREDIT_FONT_SIZE, CREDIT_GAP_MM, CREDIT_ICON_GAP_MM, CREDIT_ICON_MM, CREDIT_LINE_HEIGHT,
+  DESCRIPTION_FONT_SIZE, DESCRIPTION_LINE_HEIGHT, DESCRIPTION_MAX_LINES, TEXT_INSET_MM,
+} from "@/lib/print/prepare";
 import type { Artwork, CardSettings, PreparedCard } from "@/lib/print/types";
 import { ArtistIcon, DesignerIcon, PlayersIcon, TimeIcon, WeightIcon } from "./icons";
 
@@ -36,15 +39,49 @@ function Stat({ icon, text }: { icon: ReactNode; text: string }) {
   );
 }
 
-function Credit({ icon, text }: { icon: ReactNode; text: string }) {
+/** One credit. In a shared row it takes an equal share of the width; on its own row it takes all of it. */
+function Credit({ icon, text, shared }: { icon: ReactNode; text: string; shared: boolean }) {
+  const share = shared ? { flexGrow: 1, flexShrink: 1, flexBasis: 0 } : {};
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", flexGrow: 1, flexShrink: 1, flexBasis: 0, marginRight: mm(2) }}>
+    <View style={{ flexDirection: "row", alignItems: "center", marginRight: mm(CREDIT_GAP_MM), ...share }}>
       {icon}
       <Text
-        style={{ fontFamily: FONT, fontSize: 7, lineHeight: 9 / 7, color: MUTED, marginLeft: mm(1), flexGrow: 1, flexShrink: 1, flexBasis: 0, maxLines: 1, textOverflow: "ellipsis" }}
+        style={{ fontFamily: FONT, fontSize: CREDIT_FONT_SIZE, lineHeight: CREDIT_LINE_HEIGHT / CREDIT_FONT_SIZE, color: MUTED, marginLeft: mm(CREDIT_ICON_GAP_MM), flexGrow: 1, flexShrink: 1, flexBasis: 0, maxLines: 1, textOverflow: "ellipsis" }}
       >
         {text}
       </Text>
+    </View>
+  );
+}
+
+/**
+ * The maker's mark: the jack and "La Matatena" on a small white tab in the bottom
+ * right corner of the artwork. It lies over the artwork, so it never moves the text.
+ * With text below, the tab sits on the text panel. With none, it floats inside the cut line.
+ */
+function MakerMark({ bleed, onPanel }: { bleed: number; onPanel: boolean }) {
+  return (
+    <View
+      style={{
+        position: "absolute",
+        right: onPanel ? 0 : mm(bleed + COVER_INSET_MM),
+        bottom: onPanel ? 0 : mm(bleed + COVER_INSET_MM),
+        height: mm(3.5),
+        paddingLeft: mm(1.5),
+        paddingRight: onPanel ? mm(TEXT_INSET_MM + bleed) : mm(1.5),
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#ffffff",
+        borderTopLeftRadius: mm(1.5),
+        borderTopRightRadius: onPanel ? 0 : mm(1.5),
+        borderBottomLeftRadius: onPanel ? 0 : mm(1.5),
+        borderBottomRightRadius: onPanel ? 0 : mm(1.5),
+      }}
+    >
+      <Svg width={mm(2.2)} height={mm(2.2)} viewBox="0 0 64 64">
+        <Path d={JACK_PATH} fill={BACK_COLOR} />
+      </Svg>
+      <Text style={{ fontFamily: FONT, fontSize: 5.5, lineHeight: 1, color: MUTED, marginLeft: mm(0.8) }}>La Matatena</Text>
     </View>
   );
 }
@@ -100,6 +137,7 @@ export function CardFront({ card, settings, artwork, bleed, x, y }: CardFrontPro
             <Image src={artwork.image} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
           </View>
         )}
+        <MakerMark bleed={bleed} onPanel={hasText} />
       </View>
 
       {hasText && (
@@ -134,10 +172,18 @@ export function CardFront({ card, settings, artwork, bleed, x, y }: CardFrontPro
             </Text>
           )}
 
+          {/* One shared row, or one row each when the names need the full width. */}
           {hasCredits && (
-            <View style={{ flexDirection: "row", alignItems: "center", marginTop: mm(2), marginRight: -mm(2) }}>
-              {designer !== "" && <Credit icon={<DesignerIcon size={mm(2.5)} color={MUTED} />} text={designer} />}
-              {artist !== "" && <Credit icon={<ArtistIcon size={mm(2.5)} color={MUTED} />} text={artist} />}
+            <View
+              style={{
+                flexDirection: card.creditsStacked ? "column" : "row",
+                alignItems: card.creditsStacked ? "stretch" : "center",
+                marginTop: mm(2),
+                marginRight: -mm(CREDIT_GAP_MM),
+              }}
+            >
+              {designer !== "" && <Credit icon={<DesignerIcon size={mm(CREDIT_ICON_MM)} color={MUTED} />} text={designer} shared={!card.creditsStacked} />}
+              {artist !== "" && <Credit icon={<ArtistIcon size={mm(CREDIT_ICON_MM)} color={MUTED} />} text={artist} shared={!card.creditsStacked} />}
             </View>
           )}
         </View>

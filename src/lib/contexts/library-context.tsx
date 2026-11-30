@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { BGGCollectionItem } from "@/lib/bgg";
 import { NormalizedGame } from "@/lib/normalizer";
-import { loadGameCache, saveToGameCache } from "@/lib/cache";
+import { loadCollectionCache, loadGameCache, saveCollectionCache, saveToGameCache } from "@/lib/cache";
 import { useToast } from "./toast-context";
 
 interface LibraryContextType {
@@ -11,7 +11,8 @@ interface LibraryContextType {
   loading: boolean;
   selectedGame: NormalizedGame | null;
   loadingDetails: boolean;
-  fetchCollection: (username?: string) => Promise<void>;
+  /** With `cached`, a collection saved in this browser is shown and BGG is not asked. */
+  fetchCollection: (username?: string, options?: { cached?: boolean }) => Promise<void>;
   clearCollection: () => void;
   loadGameDetails: (id: string) => Promise<NormalizedGame | null>;
   setSelectedGame: (game: NormalizedGame | null) => void;
@@ -27,14 +28,21 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [selectedGame, setSelectedGame] = useState<NormalizedGame | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
 
-  const fetchCollection = async (username?: string) => {
+  const fetchCollection = async (username?: string, options?: { cached?: boolean }) => {
     if (!username) return;
+    const saved = options?.cached ? loadCollectionCache(username) : null;
+    if (saved) {
+      setCollection(saved);
+      if (saved.length > 0 && !selectedGame) loadGameDetails(saved[0].id);
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch(`/api/bgg/collection/${username}`);
       const data = await res.json();
       if (res.ok && Array.isArray(data)) {
         setCollection(data);
+        saveCollectionCache(username, data);
         if (data.length > 0 && !selectedGame) {
           loadGameDetails(data[0].id);
         }

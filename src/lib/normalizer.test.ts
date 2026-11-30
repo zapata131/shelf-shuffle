@@ -37,6 +37,21 @@ describe("normalizeBGGGame", () => {
     expect(game).toEqual({ id: "99", title: "Bare", designer: "", artist: "", image: "", description: "", players: "", time: "", weight: 0 });
   });
 
+  it("keeps every designer and artist, and drops BGG's uncredited placeholder", () => {
+    const game = normalizeBGGGame({
+      "@_id": 1,
+      name: value("Brass"),
+      link: [
+        { "@_type": "boardgamedesigner", ...value("Gavan Brown") },
+        { "@_type": "boardgamedesigner", ...value("Matt Tolman") },
+        { "@_type": "boardgamedesigner", ...value("Martin Wallace") },
+        { "@_type": "boardgameartist", ...value("(Uncredited)") },
+      ],
+    });
+    expect(game.designer).toBe("Gavan Brown, Matt Tolman, Martin Wallace");
+    expect(game.artist).toBe("");
+  });
+
   it("writes a single player count once", () => {
     expect(normalizeBGGGame({ "@_id": "1", name: value("Solo"), minplayers: value(2), maxplayers: value(2) }).players).toBe("2");
   });

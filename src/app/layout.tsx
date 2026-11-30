@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Shelf Shuffler | Premium Board Game Catalogs",
-  description: "Transform your BoardGameGeek library into a high-art tactile catalog deck.",
+  title: "Shelf Shuffler · Printable cards for your board game collection",
+  description: "Turn your BoardGameGeek collection into a deck of poker-size cards you can print, eight per sheet, on Letter or A4.",
 };
 
 import { I18nProvider } from "@/lib/i18n";

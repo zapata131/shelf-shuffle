@@ -132,7 +132,7 @@ export function CardPreview({ game, settings }: CardPreviewProps) {
         style={{ width: WIDTH_PX, height: HEIGHT_PX, display: failed ? "none" : "block" }}
       />
       {failed && (
-        <p role="alert" className="absolute inset-0 flex items-center justify-center px-8 text-center text-xs font-bold text-zinc-400">
+        <p role="alert" className="absolute inset-0 flex items-center justify-center px-8 text-center text-sm text-ink-3">
           {t.print.error}
         </p>
       )}

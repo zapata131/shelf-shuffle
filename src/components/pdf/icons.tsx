@@ -2,7 +2,7 @@ import { Circle, Path, Svg } from "@react-pdf/renderer";
 
 /**
  * Outline icons for the card. The shapes are the lucide icons the old card used
- * (Users, Clock, Scale, User, SwatchBook), redrawn with the PDF library's SVG primitives.
+ * (Users, Clock, Brain, PencilRuler, Palette), redrawn with the PDF library's SVG primitives.
  */
 
 interface IconProps {
@@ -34,19 +34,33 @@ const PLAYERS: Shape[] = [
   { cx: 9, cy: 7, r: 4 },
 ];
 const TIME: Shape[] = [{ cx: 12, cy: 12, r: 10 }, { d: "M12 6v6l4 2" }];
+// Brain: BGG weight is how complex the game is.
 const WEIGHT: Shape[] = [
-  { d: "M12 3v18" },
-  { d: "m19 8 3 8a5 5 0 0 1-6 0zV7" },
-  { d: "M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1" },
-  { d: "m5 8 3 8a5 5 0 0 1-6 0zV7" },
-  { d: "M7 21h10" },
+  { d: "M12 18V5" },
+  { d: "M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4" },
+  { d: "M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5" },
+  { d: "M17.997 5.125a4 4 0 0 1 2.526 5.77" },
+  { d: "M18 18a4 4 0 0 0 2-7.464" },
+  { d: "M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517" },
+  { d: "M6 18a4 4 0 0 1-2-7.464" },
+  { d: "M6.003 5.125a4 4 0 0 0-2.526 5.77" },
 ];
-const DESIGNER: Shape[] = [{ d: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" }, { cx: 12, cy: 7, r: 4 }];
+// PencilRuler.
+const DESIGNER: Shape[] = [
+  { d: "M13 7 8.7 2.7a2.41 2.41 0 0 0-3.4 0L2.7 5.3a2.41 2.41 0 0 0 0 3.4L7 13" },
+  { d: "m8 6 2-2" },
+  { d: "m18 16 2-2" },
+  { d: "m17 11 4.3 4.3c.94.94.94 2.46 0 3.4l-2.6 2.6c-.94.94-2.46.94-3.4 0L11 17" },
+  { d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" },
+  { d: "m15 5 4 4" },
+];
+// Palette. The four paint dots are tiny circles; the stroke makes them solid.
 const ARTIST: Shape[] = [
-  { d: "M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z" },
-  { d: "M16.7 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7" },
-  { d: "M 7 17h.01" },
-  { d: "m11 8 2.3-2.3a2.4 2.4 0 0 1 3.404.004L18.6 7.6a2.4 2.4 0 0 1 .026 3.434L9.9 19.8" },
+  { d: "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" },
+  { cx: 13.5, cy: 6.5, r: 0.5 },
+  { cx: 17.5, cy: 10.5, r: 0.5 },
+  { cx: 6.5, cy: 12.5, r: 0.5 },
+  { cx: 8.5, cy: 7.5, r: 0.5 },
 ];
 
 export const PlayersIcon = (props: IconProps) => <Icon {...props} shapes={PLAYERS} />;

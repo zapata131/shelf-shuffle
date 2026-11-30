@@ -20,8 +20,11 @@ export interface PreparedCard {
   players: string;
   time: string;
   weight: number;
+  /** Fitted to the card: names that do not fit are counted, as in "Ann Lee, Bo Diaz +2". */
   designer: string;
   artist: string;
+  /** True when designer and artist each take a full row. False when they share one. */
+  creditsStacked: boolean;
   /** Empty when the game has no image. */
   imageUrl: string;
   titleLostCharacters: boolean;

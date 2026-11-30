@@ -1,10 +1,10 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { NormalizedGame } from "@/lib/normalizer";
 import { useLibrary } from "./library-context";
 import { useToast } from "./toast-context";
-import { loadGameCache, saveToGameCache } from "@/lib/cache";
+import { loadDeck, loadGameCache, saveDeck, saveToGameCache } from "@/lib/cache";
 import { BGGCollectionItem } from "@/lib/bgg";
 
 interface PrintContextType {
@@ -25,6 +25,20 @@ export function PrintProvider({ children }: { children: React.ReactNode }) {
   const { loadGameDetails } = useLibrary();
   const [printDeck, setPrintDeck] = useState<NormalizedGame[]>([]);
   const [bulkLoading, setBulkLoading] = useState(false);
+
+  // The deck is saved in this browser. It is restored after the first render,
+  // so the server and the browser render the same thing.
+  // The save effect comes first on purpose: on the first render it runs before
+  // the deck is restored and does nothing, so the empty starting deck is never saved.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) saveDeck(printDeck);
+  }, [printDeck]);
+  useEffect(() => {
+    restored.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage can only be read after hydration
+    setPrintDeck(loadDeck());
+  }, []);
 
   const toggleDeckItem = async (e: React.MouseEvent | null, item: BGGCollectionItem) => {
     if (e) e.stopPropagation();

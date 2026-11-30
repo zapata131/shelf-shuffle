@@ -1,9 +1,18 @@
-import type { BackStyle, PaperId } from "./types";
+import type { BackStyle, CardSettings, PaperId } from "./types";
 
 /** The print settings that are saved in the browser. */
 
 export const PAPER_KEY = "shelf_shuffle_paper";
 export const BACK_STYLE_KEY = "shelf_shuffle_back_style";
+export const CARD_SETTINGS_KEY = "shelf_shuffle_card_settings";
+
+export const DEFAULT_CARD_SETTINGS: CardSettings = {
+  showTitle: true,
+  showDesigner: true,
+  showArtist: true,
+  showWeight: true,
+  showDescription: true,
+};
 
 export const PAPER_IDS: PaperId[] = ["letter", "a4"];
 export const BACK_STYLES: BackStyle[] = ["color", "line", "none"];
@@ -26,4 +35,24 @@ export function readPaper(): PaperId {
 export function readBackStyle(): BackStyle {
   const saved = localStorage.getItem(BACK_STYLE_KEY);
   return BACK_STYLES.includes(saved as BackStyle) ? (saved as BackStyle) : "color";
+}
+
+/** Reads the saved switches. A switch that is missing or not a boolean is on. */
+export function parseCardSettings(saved: string | null): CardSettings {
+  let parsed: Record<string, unknown> = {};
+  try {
+    const value: unknown = saved ? JSON.parse(saved) : null;
+    if (value && typeof value === "object") parsed = value as Record<string, unknown>;
+  } catch {
+    // Unreadable settings fall back to the defaults.
+  }
+  const settings = { ...DEFAULT_CARD_SETTINGS };
+  for (const key of Object.keys(settings) as (keyof CardSettings)[]) {
+    if (typeof parsed[key] === "boolean") settings[key] = parsed[key];
+  }
+  return settings;
+}
+
+export function readCardSettings(): CardSettings {
+  return parseCardSettings(localStorage.getItem(CARD_SETTINGS_KEY));
 }

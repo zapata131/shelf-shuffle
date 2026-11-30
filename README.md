@@ -21,7 +21,7 @@ Every game becomes one poker-size card (63.5 × 88.9 mm), delivered as a print-r
 ## 🚀 Key Features
 - **Instant BGG Sync**: Connect your library just by entering your username. No account and no CSV exports needed.
 - **LatAm Spanish & English**: Built-in multi-language support (ES default) with a global toggle.
-- **Intelligent Caching**: Uses local storage to cache game details after the first lookup, making library browsing near-instant.
+- **Caching**: The browser keeps your collection, deck, card switches and game details in local storage. The server keeps each game's details for seven days and shares them between visitors, so BGG is only asked for games nobody has looked up lately.
 - **Batch Processing**: "Add All" fetches game details in batches to fill your deck in seconds.
 - **Card Switches**: Show or hide the title, designer, artist, weight, and description on every card.
 

@@ -1,7 +1,9 @@
 export interface NormalizedGame {
   id: string;
   title: string;
+  /** Every designer, joined with ", ". */
   designer: string;
+  /** Every artist, joined with ", ". */
   artist: string;
   image: string;
   description: string;
@@ -60,8 +62,16 @@ export function normalizeBGGGame(item: any): NormalizedGame {
   const stats = item.statistics?.ratings;
 
   const links = Array.isArray(item.link) ? item.link : item.link ? [item.link] : [];
-  const designer = links.find((l: any) => l["@_type"] === "boardgamedesigner")?.["@_value"] || "";
-  const artist = links.find((l: any) => l["@_type"] === "boardgameartist")?.["@_value"] || "";
+  // Every name BGG lists, in BGG's order, joined with ", ". "(Uncredited)" is BGG's placeholder, not a person.
+  const namesOf = (type: string): string => {
+    const names: string[] = links
+      .filter((l: any) => l["@_type"] === type)
+      .map((l: any) => decodeEntities(String(l["@_value"] ?? "")).trim())
+      .filter((name: string) => name && name !== "(Uncredited)");
+    return [...new Set(names)].join(", ");
+  };
+  const designer = namesOf("boardgamedesigner");
+  const artist = namesOf("boardgameartist");
 
   const minPlayers = Number(item.minplayers?.["@_value"]) || 0;
   const maxPlayers = Number(item.maxplayers?.["@_value"]) || 0;
@@ -84,8 +94,8 @@ export function normalizeBGGGame(item: any): NormalizedGame {
   return {
     id: String(item["@_id"]),
     title: decodeEntities(String(title ?? "")),
-    designer: decodeEntities(String(designer)),
-    artist: decodeEntities(String(artist)),
+    designer,
+    artist,
     image: typeof item.image === "string" ? item.image : "",
     description: cleanBGGDescription(item.description),
     players,

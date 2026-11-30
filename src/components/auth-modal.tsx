@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Mail, Lock, Loader2, Chrome, X, UserPlus, LogIn } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useTranslation } from "@/lib/i18n";
 
@@ -13,7 +13,6 @@ interface AuthModalProps {
 
 /**
  * Authentication Modal supporting Email/Password and Google OAuth.
- * Maintains the premium "Catalog Deck" aesthetic.
  */
 export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const { t } = useTranslation();
@@ -61,131 +60,100 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   return (
     <AnimatePresence>
       {isOpen && (
-        <>
-          {/* Backdrop */}
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100]"
+            className="absolute inset-0 bg-ink/30"
           />
 
-          {/* Modal Container */}
-          <div className="fixed inset-0 flex items-center justify-center p-4 z-[101] pointer-events-none">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              className="bg-zinc-900 border border-white/10 w-full max-w-md overflow-hidden rounded-2xl shadow-2xl pointer-events-auto"
-            >
-              <div className="relative p-8">
-                {/* Close Button */}
-                <button
-                  onClick={onClose}
-                  className="absolute top-4 right-4 text-zinc-500 hover:text-white transition-colors"
-                >
-                  <X size={20} />
-                </button>
-
-                {/* Header */}
-                <div className="text-center mb-8">
-                  <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter mb-2">
-                    {isLogin ? t.auth.welcome : t.auth.join}
-                  </h2>
-                  <p className="text-zinc-400 text-sm">
-                    {isLogin 
-                      ? t.auth.sign_in_desc
-                      : t.auth.sign_up_desc}
-                  </p>
-                </div>
-
-                {/* OAuth Provider */}
-                <button
-                  onClick={handleGoogleLogin}
-                  className="w-full flex items-center justify-center gap-3 py-3 px-4 bg-white text-zinc-900 rounded-xl font-bold text-sm hover:bg-zinc-100 transition-all mb-6 group"
-                >
-                  <Chrome size={18} className="group-hover:rotate-12 transition-transform" />
-                  {t.auth.google_button}
-                </button>
-
-                <div className="relative mb-6">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-white/5"></div>
-                  </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-zinc-900 px-2 text-zinc-500 font-bold tracking-widest">{t.auth.or}</span>
-                  </div>
-                </div>
-
-                {/* Email Form */}
-                <form onSubmit={handleAuth} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">{t.auth.email_label}</label>
-                    <div className="relative">
-                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
-                      <input
-                        type="email"
-                        required
-                        placeholder="your@email.com"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="w-full bg-zinc-800/50 border border-white/5 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all text-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">{t.auth.password_label}</label>
-                    <div className="relative">
-                      <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
-                      <input
-                        type="password"
-                        required
-                        placeholder="••••••••"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="w-full bg-zinc-800/50 border border-white/5 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all text-white"
-                      />
-                    </div>
-                  </div>
-
-                  {error && (
-                    <p className="text-red-400 text-xs font-medium text-center bg-red-400/10 py-2 rounded-lg border border-red-400/20">
-                      {error}
-                    </p>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full bg-primary text-white py-4 rounded-xl font-black uppercase tracking-widest text-xs hover:bg-primary/90 transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2"
-                  >
-                    {loading ? (
-                      <Loader2 className="animate-spin" size={18} />
-                    ) : (
-                      <>
-                        {isLogin ? <LogIn size={18} /> : <UserPlus size={18} />}
-                          {isLogin ? t.auth.sign_in_button : t.auth.register_button}
-                      </>
-                    )}
-                  </button>
-                </form>
-
-                {/* Toggle Link */}
-                <p className="mt-8 text-center text-zinc-500 text-xs font-medium">
-                  {isLogin ? t.auth.new_to_app : t.auth.already_have_account}{" "}
-                  <button
-                    onClick={() => setIsLogin(!isLogin)}
-                    className="text-primary hover:underline font-bold"
-                  >
-                    {isLogin ? t.auth.sign_up_button : t.auth.sign_in_button}
-                  </button>
-                </p>
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="auth-title"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="relative w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-float"
+          >
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <h2 id="auth-title" className="text-lg font-medium text-ink">
+                  {isLogin ? t.auth.welcome : t.auth.join}
+                </h2>
+                <p className="text-sm text-ink-3">{isLogin ? t.auth.sign_in_desc : t.auth.sign_up_desc}</p>
               </div>
-            </motion.div>
-          </div>
-        </>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                className="-mr-2 -mt-1 flex size-8 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-raised hover:text-ink"
+              >
+                <X size={16} strokeWidth={1.5} />
+              </button>
+            </div>
+
+            <button type="button" onClick={handleGoogleLogin} className="btn btn-quiet w-full">
+              {t.auth.google_button}
+            </button>
+
+            <div className="my-4 flex items-center gap-3 text-xs text-ink-3">
+              <span className="h-px flex-1 bg-line" />
+              {t.auth.or}
+              <span className="h-px flex-1 bg-line" />
+            </div>
+
+            <form onSubmit={handleAuth} className="space-y-4">
+              <div className="space-y-2">
+                <label htmlFor="auth-email" className="block text-sm text-ink">{t.auth.email_label}</label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="field"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="auth-password" className="block text-sm text-ink">{t.auth.password_label}</label>
+                <input
+                  id="auth-password"
+                  type="password"
+                  required
+                  autoComplete={isLogin ? "current-password" : "new-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="field"
+                />
+              </div>
+
+              {error && (
+                <p role="alert" className="text-sm text-negative">
+                  {error}
+                </p>
+              )}
+
+              <button type="submit" disabled={loading} className="btn btn-ink w-full">
+                {loading && <Loader2 className="animate-spin" size={16} strokeWidth={1.5} />}
+                {isLogin ? t.auth.sign_in_button : t.auth.register_button}
+              </button>
+            </form>
+
+            <p className="mt-6 text-center text-sm text-ink-3">
+              {isLogin ? t.auth.new_to_app : t.auth.already_have_account}{" "}
+              <button type="button" onClick={() => setIsLogin(!isLogin)} className="text-ink underline underline-offset-2">
+                {isLogin ? t.auth.sign_up_button : t.auth.sign_in_button}
+              </button>
+            </p>
+          </motion.div>
+        </div>
       )}
     </AnimatePresence>
   );

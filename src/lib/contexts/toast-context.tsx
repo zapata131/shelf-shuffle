@@ -3,7 +3,6 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, AlertCircle, Loader2, X } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 type ToastType = "success" | "error" | "loading";
 
@@ -70,33 +69,32 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="fixed top-4 right-4 z-[200] flex flex-col gap-3 pointer-events-none">
+      <div className="pointer-events-none fixed bottom-4 right-4 z-[200] flex flex-col gap-2">
         <AnimatePresence mode="popLayout">
           {toasts.map((t) => (
             <motion.div
               key={t.id}
-              initial={{ opacity: 0, x: 20, scale: 0.9 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 20, scale: 0.9 }}
+              role={t.type === "error" ? "alert" : "status"}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               layout
-              className={cn(
-                "pointer-events-auto min-w-[300px] flex items-center justify-between gap-3 p-4 rounded-2xl shadow-2xl border backdrop-blur-md",
-                t.type === "success" && "bg-white/90 border-green-100 text-green-900",
-                t.type === "error" && "bg-white/90 border-red-100 text-red-900",
-                t.type === "loading" && "bg-white/90 border-zinc-100 text-zinc-900"
-              )}
+              className="pointer-events-auto flex w-80 items-start gap-3 rounded-xl border border-line bg-surface p-3 pl-4 text-ink shadow-float"
             >
-              <div className="flex items-center gap-3">
-                {t.type === "success" && <div className="w-8 h-8 rounded-full bg-green-50 flex items-center justify-center text-green-600"><Check size={18} /></div>}
-                {t.type === "error" && <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center text-red-600"><AlertCircle size={18} /></div>}
-                {t.type === "loading" && <Loader2 className="animate-spin text-primary" size={18} />}
-                <p className="text-sm font-bold tracking-tight">{t.message}</p>
-              </div>
-              <button 
+              <span className="flex h-6 items-center">
+                {t.type === "success" && <Check className="text-positive" size={16} strokeWidth={1.5} />}
+                {t.type === "error" && <AlertCircle className="text-negative" size={16} strokeWidth={1.5} />}
+                {t.type === "loading" && <Loader2 className="animate-spin text-ink-3" size={16} strokeWidth={1.5} />}
+              </span>
+              <p className="flex-1 text-sm leading-6">{t.message}</p>
+              <button
+                type="button"
                 onClick={() => dismiss(t.id)}
-                className="p-1 hover:bg-zinc-100 rounded-lg transition-colors text-zinc-400 hover:text-zinc-600"
+                aria-label="Dismiss"
+                className="flex size-6 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-raised hover:text-ink"
               >
-                <X size={14} />
+                <X size={14} strokeWidth={1.5} />
               </button>
             </motion.div>
           ))}
