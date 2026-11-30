@@ -41,13 +41,13 @@ export default function Home() {
   } = useLibrary();
 
   const {
-    printQueue,
+    printDeck,
     bulkLoading,
-    toggleQueueItem,
-    addToQueue,
-    removeFromQueue,
-    addAllToQueue,
-    clearQueue
+    toggleDeckItem,
+    addToDeck,
+    removeFromDeck,
+    addAllToDeck,
+    clearDeck
   } = usePrint();
 
   const contentRef = useRef<HTMLDivElement>(null);
@@ -142,7 +142,7 @@ export default function Home() {
             <Sidebar
               settings={settings}
               onToggle={handleToggle}
-              queueCount={printQueue.length}
+              deckCount={printDeck.length}
               onPrint={handlePrint}
               session={session}
               profile={profile}
@@ -217,15 +217,15 @@ export default function Home() {
 
                       <div className="mt-4 flex gap-2">
                         <button
-                          onClick={() => addAllToQueue(results)}
+                          onClick={() => addAllToDeck(results)}
                           disabled={loading || bulkLoading || results.length === 0}
                           className="flex-1 flex items-center justify-center gap-1.5 text-[9px] font-bold uppercase tracking-wider py-1.5 px-2 bg-zinc-50 border border-zinc-100 rounded-md hover:bg-primary/5 hover:border-primary/20 hover:text-primary transition-all disabled:opacity-50"
                         >
                           {bulkLoading ? "..." : t.dashboard.add_all}
                         </button>
                         <button
-                          onClick={clearQueue}
-                          disabled={printQueue.length === 0}
+                          onClick={clearDeck}
+                          disabled={printDeck.length === 0}
                           className="flex-1 flex items-center justify-center gap-1.5 text-[9px] font-bold uppercase tracking-wider py-1.5 px-2 bg-zinc-50 border border-zinc-100 rounded-md hover:bg-red-50 hover:border-red-100 hover:text-red-500 transition-all disabled:opacity-50"
                         >
                           {t.dashboard.clear_queue}
@@ -237,7 +237,7 @@ export default function Home() {
 
               <div className="flex-1 overflow-y-auto p-4 space-y-2">
                 {results.map((item) => {
-                  const inQueue = printQueue.some(g => g.id === item.id);
+                  const inQueue = printDeck.some((g: NormalizedGame) => g.id === item.id);
                   const isSelected = selectedGame?.id === item.id;
                   return (
                     <button
@@ -268,7 +268,7 @@ export default function Home() {
                     </div>
                       <div className="flex items-center gap-2">
                         <span
-                          onClick={(e) => toggleQueueItem(e, item)}
+                          onClick={(e) => toggleDeckItem(e, item)}
                           className={cn(
                           "w-8 h-8 rounded-full flex items-center justify-center transition-all border shadow-sm",
                           inQueue
@@ -319,17 +319,17 @@ export default function Home() {
                 {selectedGame && !loadingDetails && (
                   <div className="absolute top-0 -right-20 flex flex-col gap-4">
                     <button 
-                      onClick={printQueue.some(g => g.id === selectedGame.id) ? () => removeFromQueue(selectedGame) : () => addToQueue(selectedGame)}
+                      onClick={printDeck.some((g: NormalizedGame) => g.id === selectedGame.id) ? () => removeFromDeck(selectedGame) : () => addToDeck(selectedGame)}
                       className={cn(
                         "w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-lg group/btn",
-                        printQueue.some(g => g.id === selectedGame.id)
+                        printDeck.some((g: NormalizedGame) => g.id === selectedGame.id)
                           ? "bg-white border border-zinc-100 text-zinc-400 hover:text-red-500 hover:bg-red-50"
                           : "bg-primary text-white hover:scale-110"
                       )}
                     >
-                      {printQueue.some(g => g.id === selectedGame.id) ? <Minus size={20} /> : <Plus size={20} />}
+                      {printDeck.some((g: NormalizedGame) => g.id === selectedGame.id) ? <Minus size={20} /> : <Plus size={20} />}
                       <span className="absolute left-14 whitespace-nowrap bg-zinc-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover/btn:opacity-100 transition-opacity font-bold uppercase tracking-wider">
-                        {printQueue.some(g => g.id === selectedGame.id) ? t.dashboard.remove_from_queue : t.dashboard.add_to_queue}
+                        {printDeck.some((g: NormalizedGame) => g.id === selectedGame.id) ? t.dashboard.remove_from_queue : t.dashboard.add_to_queue}
                       </span>
                     </button>
                   </div>
@@ -340,7 +340,7 @@ export default function Home() {
       )}
 
       <div className="hidden">
-        <PrintView ref={contentRef} queue={printQueue} settings={settings} />
+        <PrintView ref={contentRef} queue={printDeck} settings={settings} />
       </div>
     </main>
   );

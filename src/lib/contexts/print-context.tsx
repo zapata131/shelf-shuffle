@@ -8,14 +8,14 @@ import { loadGameCache, saveToGameCache } from "@/lib/cache";
 import { BGGCollectionItem } from "@/lib/bgg";
 
 interface PrintContextType {
-  printQueue: NormalizedGame[];
+  printDeck: NormalizedGame[];
   bulkLoading: boolean;
-  toggleQueueItem: (e: React.MouseEvent | null, item: BGGCollectionItem) => Promise<void>;
-  addToQueue: (game: NormalizedGame | null) => void;
-  removeFromQueue: (game: NormalizedGame | null) => void;
-  addAllToQueue: (filteredItems: BGGCollectionItem[]) => Promise<void>;
-  clearQueue: () => void;
-  setPrintQueue: React.Dispatch<React.SetStateAction<NormalizedGame[]>>;
+  toggleDeckItem: (e: React.MouseEvent | null, item: BGGCollectionItem) => Promise<void>;
+  addToDeck: (game: NormalizedGame | null) => void;
+  removeFromDeck: (game: NormalizedGame | null) => void;
+  addAllToDeck: (filteredItems: BGGCollectionItem[]) => Promise<void>;
+  clearDeck: () => void;
+  setPrintDeck: React.Dispatch<React.SetStateAction<NormalizedGame[]>>;
 }
 
 const PrintContext = createContext<PrintContextType | undefined>(undefined);
@@ -23,35 +23,35 @@ const PrintContext = createContext<PrintContextType | undefined>(undefined);
 export function PrintProvider({ children }: { children: React.ReactNode }) {
   const toast = useToast();
   const { loadGameDetails } = useLibrary();
-  const [printQueue, setPrintQueue] = useState<NormalizedGame[]>([]);
+  const [printDeck, setPrintDeck] = useState<NormalizedGame[]>([]);
   const [bulkLoading, setBulkLoading] = useState(false);
 
-  const toggleQueueItem = async (e: React.MouseEvent | null, item: BGGCollectionItem) => {
+  const toggleDeckItem = async (e: React.MouseEvent | null, item: BGGCollectionItem) => {
     if (e) e.stopPropagation();
-    const existing = printQueue.find(g => g.id === item.id);
+    const existing = printDeck.find(g => g.id === item.id);
     if (existing) {
-      setPrintQueue(prev => prev.filter(g => g.id !== item.id));
+      setPrintDeck(prev => prev.filter(g => g.id !== item.id));
     } else {
       const details = await loadGameDetails(item.id);
       if (details) {
-        setPrintQueue(prev => [...prev, details]);
+        setPrintDeck(prev => [...prev, details]);
       }
     }
   };
 
-  const addToQueue = (game: NormalizedGame | null) => {
-    if (game && !printQueue.find(g => g.id === game.id)) {
-      setPrintQueue(prev => [...prev, game]);
+  const addToDeck = (game: NormalizedGame | null) => {
+    if (game && !printDeck.find(g => g.id === game.id)) {
+      setPrintDeck(prev => [...prev, game]);
     }
   };
 
-  const removeFromQueue = (game: NormalizedGame | null) => {
+  const removeFromDeck = (game: NormalizedGame | null) => {
     if (game) {
-      setPrintQueue(prev => prev.filter(g => g.id !== game.id));
+      setPrintDeck(prev => prev.filter(g => g.id !== game.id));
     }
   };
 
-  const addAllToQueue = async (filteredItems: BGGCollectionItem[]) => {
+  const addAllToDeck = async (filteredItems: BGGCollectionItem[]) => {
     if (filteredItems.length === 0) return;
     setBulkLoading(true);
     const promise = async () => {
@@ -90,12 +90,12 @@ export function PrintProvider({ children }: { children: React.ReactNode }) {
 
         const allNormalized = [...cachedItems, ...fetchedItems];
 
-        setPrintQueue(prev => {
+        setPrintDeck(prev => {
           const existingIds = new Set(prev.map(g => g.id));
           const newItems = allNormalized.filter(g => !existingIds.has(g.id));
           return [...prev, ...newItems];
         });
-        return `Added ${allNormalized.length} items to queue`;
+        return `Added ${allNormalized.length} items to deck`;
       } catch (e) {
         console.error("Bulk add error:", e);
         throw e;
@@ -105,25 +105,25 @@ export function PrintProvider({ children }: { children: React.ReactNode }) {
     toast.promise(promise(), {
       loading: 'Fetching game details...',
       success: (data: string) => data,
-      error: 'Failed to add all items to queue',
+      error: 'Failed to add all items to deck',
     }).finally(() => {
       setBulkLoading(false);
     });
   };
 
-  const clearQueue = () => setPrintQueue([]);
+  const clearDeck = () => setPrintDeck([]);
 
   return (
     <PrintContext.Provider
       value={{
-        printQueue,
+        printDeck,
         bulkLoading,
-        toggleQueueItem,
-        addToQueue,
-        removeFromQueue,
-        addAllToQueue,
-        clearQueue,
-        setPrintQueue,
+        toggleDeckItem,
+        addToDeck,
+        removeFromDeck,
+        addAllToDeck,
+        clearDeck,
+        setPrintDeck,
       }}
     >
       {children}

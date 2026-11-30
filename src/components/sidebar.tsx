@@ -17,7 +17,7 @@ interface SidebarProps {
     showDescription: boolean;
   };
   onToggle: (key: string) => void;
-  queueCount: number;
+  deckCount: number;
   onPrint: () => void;
   session?: any;
   profile?: any;
@@ -28,7 +28,7 @@ interface SidebarProps {
 export function Sidebar({
   settings,
   onToggle,
-  queueCount, 
+  deckCount, 
   onPrint,
   session,
   profile,
@@ -144,10 +144,10 @@ export function Sidebar({
 
         <button
           onClick={onPrint}
-          disabled={queueCount === 0}
+          disabled={deckCount === 0}
           className="w-full bg-primary text-white py-4 px-4 rounded-xl font-black uppercase tracking-widest text-[9px] shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:translate-y-0 disabled:shadow-none"
         >
-          {t.sidebar.prepare_queue} ({queueCount})
+          {t.sidebar.prepare_queue} ({deckCount})
         </button>
 
         <a
