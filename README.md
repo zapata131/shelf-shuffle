@@ -1,29 +1,35 @@
 # Shelf Shuffler 🃏
 
-[![Next.js 15](https://img.shields.io/badge/Next.js-15-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
-[![Framer Motion](https://img.shields.io/badge/Framer_Motion-11-ff0055?style=for-the-badge&logo=framer)](https://www.framer.com/motion/)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
+[![Framer Motion](https://img.shields.io/badge/Framer_Motion-12-ff0055?style=for-the-badge&logo=framer)](https://www.framer.com/motion/)
 [![BGG Powered](https://img.shields.io/badge/Powered_By-BoardGameGeek-2e3d8c?style=for-the-badge)](https://boardgamegeek.com)
 
-**Shelf Shuffler** is a professional-grade board game catalog generator. It syncs your BoardGameGeek collection and transforms it into a premium "Catalog Deck"—high-art reference cards designed for shelf organization, tracking your gameplay, and creating a sleek physical record of your hobby.
+**Shelf Shuffler** is a professional-grade board game catalog generator. It syncs your BoardGameGeek collection and transforms it into a premium "Catalog Deck"—printable reference cards, one per game, that you can shuffle to pick what to play and keep as a physical record of your hobby.
 
 ---
 
 ## 💎 The "Catalog Deck" Experience
-Every card follows a specialized **Full-Art TCG layout** optimized for both digital browsing and physical 3x3 grid printing:
+Every game becomes one poker-size card (63.5 × 88.9 mm), delivered as a print-ready PDF:
 
-- **Sectioned Header**: Title bars are separated from the artwork to prevent cropping high-detail box art.
-- **Glassmorphism UI**: Dynamic overlays for players, time, and "Peso" (complexity) using blurred, high-contrast panels.
-- **Micro-Stats Footer**: Clean, icon-driven attribution for designers and artists.
-- **Linen Finish**: An optional physical texture overlay that gives every card a premium "poker card" feeling.
-- **Print-Ready Engine**: Generates 3x3 A4/Letter grids with 3mm safety margins and cut markers for perfect results every time.
+- **Card front**: Box artwork on top, then the title, players, playing time, weight, a short description that ends on a full sentence, and the designer and artist.
+- **Card back**: A La Matatena jack pattern in color, a black-and-white line-art version for mono printers, or no back at all.
+- **Eight cards per sheet**: A 4 × 2 landscape grid on Letter or A4, with 3 mm gutters, 1.5 mm of bleed, and cut marks.
+- **Double-sided**: Each sheet of fronts is followed by a sheet of backs that lines up with it, whichever edge your printer flips on.
+- **Live preview**: The card on screen is drawn from the same PDF component that gets printed.
 
 ## 🚀 Key Features
-- **Instant BGG Sync**: Connect your library just by entering your username—no CSV exports needed.
-- **LatAm Spanish & English**: Built-in multi-language support (ES default) with a global toggle and regional nuances like "Deck" and "Configuración".
+- **Instant BGG Sync**: Connect your library just by entering your username. No account and no CSV exports needed.
+- **LatAm Spanish & English**: Built-in multi-language support (ES default) with a global toggle.
 - **Intelligent Caching**: Uses local storage to cache game details after the first lookup, making library browsing near-instant.
-- **Batch Processing**: "Add All" feature with batch-optimized API fetching to populate your print queue in seconds.
-- **Supabase Integration**: Securely save your BGG mapping and account settings across devices.
+- **Batch Processing**: "Add All" fetches game details in batches to fill your deck in seconds.
+- **Card Switches**: Show or hide the title, designer, artist, weight, and description on every card.
+
+## 🖨️ Printing
+1. Add games to your deck, pick **Paper** (Letter or A4) and **Card back**, and click **Download PDF**. A deck of more than 240 cards is split into parts.
+2. Print the PDF **double-sided at 100% scale** ("Actual size"). Do not use "Fit to page".
+3. Check the ruler at the bottom of a front sheet: it must measure exactly 100 mm. If it does not, the printout was scaled.
+4. Cut along the marks. Cut from the front side.
 
 ## 🛠️ Prerequisites
 - [Node.js](https://nodejs.org/) (v18.0+)
@@ -40,26 +46,27 @@ npm install
 ```
 
 ### 2. Configuration
-Create a `.env.local` file in the root with your credentials:
+Create a `.env.local` file in the root:
 ```env
-# Supabase (Required for Member Dashboard)
-NEXT_PUBLIC_SUPABASE_URL=your_project_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-
 # BGG API Key (Optional, BGG rate limits apply)
 BGG_API_KEY=your_key_here
 ```
 
-### 3. Database Sync
-To use the dashboard, manual refresh, and settings features:
-1. Open your **Supabase Dashboard** > **SQL Editor**.
-2. Run the script found in [supabase_migration.sql](./supabase_migration.sql) to set up the `profiles` table.
-
-### 4. Direct Launch
+### 3. Direct Launch
 ```bash
 npm run dev
 ```
 Navigate to [http://localhost:3000](http://localhost:3000) and start shuffling!
+
+### 4. Tests
+```bash
+npm test
+```
+The tests build real PDFs and measure them: every card must be 63.5 × 88.9 mm and within 0.1 mm of its position.
+
+The page at `/dev/sheet` builds a deck from sample games without a BGG username, which is handy when working on the cards.
+
+The design is described in [docs/designs/card-print-engine.md](./docs/designs/card-print-engine.md).
 
 ## 📜 Attribution & Data
 This project is **Powered by [BoardGameGeek](https://boardgamegeek.com)**.
