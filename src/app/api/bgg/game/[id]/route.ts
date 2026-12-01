@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { BGGError } from "@/lib/bgg";
 import { getGames, parseGameIds } from "@/lib/bgg-cache";
 
 export async function GET(
@@ -16,6 +17,9 @@ export async function GET(
     if (!games[0]) return NextResponse.json({ error: `Game ${ids[0]} not found` }, { status: 404 });
     return NextResponse.json(games[0]);
   } catch (error) {
+    if (error instanceof BGGError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     const message = error instanceof Error ? error.message : "Failed to fetch game details";
     return NextResponse.json({ error: message }, { status: 500 });
   }

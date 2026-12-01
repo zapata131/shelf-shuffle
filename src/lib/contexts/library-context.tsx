@@ -25,16 +25,22 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const toast = useToast();
   const [collection, setCollection] = useState<BGGCollectionItem[]>([]);
   const [loading, setLoading] = useState(false);
-  const [selectedGame, setSelectedGame] = useState<NormalizedGame | null>(null);
+  const [selectedGame, setSelectedGameState] = useState<NormalizedGame | null>(null);
+  const selectedGameRef = useRef<NormalizedGame | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const detailsRequestRef = useRef(0);
+
+  const setSelectedGame = (game: NormalizedGame | null) => {
+    selectedGameRef.current = game;
+    setSelectedGameState(game);
+  };
 
   const fetchCollection = async (username?: string, options?: { cached?: boolean }) => {
     if (!username) return;
     const saved = options?.cached ? loadCollectionCache(username) : null;
     if (saved) {
       setCollection(saved);
-      if (saved.length > 0 && !selectedGame) loadGameDetails(saved[0].id);
+      if (saved.length > 0 && !selectedGameRef.current) loadGameDetails(saved[0].id);
       return;
     }
     setLoading(true);
@@ -44,7 +50,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       if (res.ok && Array.isArray(data)) {
         setCollection(data);
         saveCollectionCache(username, data);
-        if (data.length > 0 && !selectedGame) {
+        if (data.length > 0 && !selectedGameRef.current) {
           loadGameDetails(data[0].id);
         }
       } else {

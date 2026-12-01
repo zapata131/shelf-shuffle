@@ -15,7 +15,6 @@ interface PrintContextType {
   removeFromDeck: (game: NormalizedGame | null) => void;
   addAllToDeck: (filteredItems: BGGCollectionItem[]) => Promise<void>;
   clearDeck: () => void;
-  setPrintDeck: React.Dispatch<React.SetStateAction<NormalizedGame[]>>;
 }
 
 const PrintContext = createContext<PrintContextType | undefined>(undefined);
@@ -142,7 +141,6 @@ export function PrintProvider({ children }: { children: React.ReactNode }) {
         removeFromDeck,
         addAllToDeck,
         clearDeck,
-        setPrintDeck,
       }}
     >
       {children}
