@@ -54,20 +54,48 @@ export function cleanBGGDescription(html?: string): string {
   return decoded.replace(/\s+/g, " ").trim().slice(0, DESCRIPTION_LENGTH);
 }
 
+export interface BGGValueAttr {
+  "@_value"?: string | number;
+}
+
+export interface BGGLink extends BGGValueAttr {
+  "@_type"?: string;
+}
+
+export interface BGGName extends BGGValueAttr {
+  "@_type"?: string;
+}
+
+export interface RawBGGItem {
+  "@_id": string | number;
+  name?: BGGName | BGGName[];
+  image?: unknown;
+  description?: string;
+  minplayers?: BGGValueAttr;
+  maxplayers?: BGGValueAttr;
+  playingtime?: BGGValueAttr;
+  link?: BGGLink | BGGLink[];
+  statistics?: {
+    ratings?: {
+      averageweight?: BGGValueAttr;
+    };
+  };
+}
+
 /**
  * Normalizes BGG API response data into a standard application format.
  * A value BGG does not provide is an empty string (or 0 for weight), and the card hides it.
  */
-export function normalizeBGGGame(item: any): NormalizedGame {
+export function normalizeBGGGame(item: RawBGGItem): NormalizedGame {
   const stats = item.statistics?.ratings;
 
   const links = Array.isArray(item.link) ? item.link : item.link ? [item.link] : [];
   // Every name BGG lists, in BGG's order, joined with ", ". "(Uncredited)" is BGG's placeholder, not a person.
   const namesOf = (type: string): string => {
     const names: string[] = links
-      .filter((l: any) => l["@_type"] === type)
-      .map((l: any) => decodeEntities(String(l["@_value"] ?? "")).trim())
-      .filter((name: string) => name && name !== "(Uncredited)");
+      .filter((l) => l["@_type"] === type)
+      .map((l) => decodeEntities(String(l["@_value"] ?? "")).trim())
+      .filter((name) => name && name !== "(Uncredited)");
     return [...new Set(names)].join(", ");
   };
   const designer = namesOf("boardgamedesigner");
@@ -80,14 +108,14 @@ export function normalizeBGGGame(item: any): NormalizedGame {
   else if (minPlayers || maxPlayers) players = `${minPlayers || maxPlayers}`;
 
   const minutes = Number(item.playingtime?.["@_value"]) || 0;
-  const weight = parseFloat((parseFloat(stats?.averageweight?.["@_value"] || "0") || 0).toFixed(1));
+  const weight = parseFloat((parseFloat(String(stats?.averageweight?.["@_value"] ?? "0")) || 0).toFixed(1));
 
-  let title = "Unknown Game";
+  let title: string | number | undefined = "Unknown Game";
   if (item.name) {
     if (Array.isArray(item.name)) {
-      title = item.name.find((n: any) => n["@_type"] === "primary")?.["@_value"] || item.name[0]["@_value"];
+      title = item.name.find((n) => n["@_type"] === "primary")?.["@_value"] || item.name[0]?.["@_value"];
     } else {
-      title = item.name?.["@_value"];
+      title = item.name["@_value"];
     }
   }
 

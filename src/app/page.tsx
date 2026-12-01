@@ -6,14 +6,13 @@ import Image from "next/image";
 import { CardPreview } from "@/components/card-preview";
 import { SettingsModal } from "@/components/settings-modal";
 import { Search, Loader2, Plus, Minus, Check, RefreshCw } from "lucide-react";
-import { NormalizedGame } from "@/lib/normalizer";
 import { cn } from "@/lib/utils";
 import { useLibrary } from "@/lib/contexts/library-context";
 import { usePrint } from "@/lib/contexts/print-context";
 import { useToast } from "@/lib/contexts/toast-context";
 import { format, useTranslation } from "@/lib/i18n";
 import { deckFileName, deckParts, downloadBlob, generateDeckPdf, type ProgressPhase } from "@/lib/print/generate";
-import { BACK_STYLE_KEY, CARD_SETTINGS_KEY, DEFAULT_CARD_SETTINGS, PAPER_KEY, readBackStyle, readCardSettings, readPaper } from "@/lib/print/settings";
+import { BACK_STYLE_KEY, CARD_SETTINGS_KEY, DEFAULT_CARD_SETTINGS, PAPER_KEY, readBackStyle, readCardSettings, readPaper, readStorage, writeStorage } from "@/lib/print/settings";
 import type { BackStyle, CardSettings, PaperId } from "@/lib/print/types";
 import { CARD } from "@/lib/print/geometry";
 import { CardBackArt, CropMarks } from "@/components/card-art";
@@ -38,6 +37,7 @@ export default function Home() {
     fetchCollection,
     clearCollection,
     loadGameDetails,
+    setSelectedGame,
     filteredCollection
   } = useLibrary();
 
@@ -66,11 +66,11 @@ export default function Home() {
   }, []);
   const changePaper = (value: PaperId) => {
     setPaper(value);
-    localStorage.setItem(PAPER_KEY, value);
+    writeStorage(PAPER_KEY, value);
   };
   const changeBackStyle = (value: BackStyle) => {
     setBackStyle(value);
-    localStorage.setItem(BACK_STYLE_KEY, value);
+    writeStorage(BACK_STYLE_KEY, value);
   };
 
   const [progress, setProgress] = useState<{ phase: ProgressPhase; done: number; total: number } | null>(null);
@@ -103,7 +103,7 @@ export default function Home() {
 
   // Restore the BGG username saved in this browser. No account is needed.
   useEffect(() => {
-    const saved = localStorage.getItem(USERNAME_KEY);
+    const saved = readStorage(USERNAME_KEY);
     if (saved) {
       setBggUsername(saved);
       // The collection saved in this browser is shown at once. Refresh asks BGG again.
@@ -116,25 +116,27 @@ export default function Home() {
     const targetUsername = (newUsername || bggInput).trim();
     if (!targetUsername) return;
 
-    localStorage.setItem(USERNAME_KEY, targetUsername);
+    writeStorage(USERNAME_KEY, targetUsername);
     setBggUsername(targetUsername);
     clearCollection();
+    setSelectedGame(null);
     await fetchCollection(targetUsername);
   };
 
   const handleToggle = (key: string) => {
     const next = { ...settings, [key]: !settings[key as keyof CardSettings] };
     setSettings(next);
-    localStorage.setItem(CARD_SETTINGS_KEY, JSON.stringify(next));
+    writeStorage(CARD_SETTINGS_KEY, JSON.stringify(next));
   };
 
   const results = filteredCollection(search);
+  const deckIds = useMemo(() => new Set(printDeck.map((g) => g.id)), [printDeck]);
   // Before a username is entered, the preview shows an example game. It cannot be added to the deck.
   const isExample = !bggUsername && selectedGame === null;
   // Memoized, so the preview is redrawn only when the language changes.
   const example = useMemo(() => exampleGame(t.dashboard.example_description), [t]);
   const previewGame = isExample ? example : selectedGame;
-  const selectedInDeck = selectedGame !== null && printDeck.some((g: NormalizedGame) => g.id === selectedGame.id);
+  const selectedInDeck = selectedGame !== null && deckIds.has(selectedGame.id);
 
   return (
     <main className="flex min-h-screen bg-page text-ink">
@@ -157,7 +159,6 @@ export default function Home() {
           />
 
           <SettingsModal
-            key={bggUsername}
             isOpen={isSettingsOpen}
             onClose={() => setIsSettingsOpen(false)}
             currentUsername={bggUsername}
@@ -252,7 +253,7 @@ export default function Home() {
 
             <ul className="flex-1 space-y-0.5 overflow-y-auto p-2">
               {results.map((item) => {
-                const inQueue = printDeck.some((g: NormalizedGame) => g.id === item.id);
+                const inQueue = deckIds.has(item.id);
                 const isSelected = selectedGame?.id === item.id;
                 return (
                   <li

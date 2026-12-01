@@ -15,7 +15,6 @@ interface PrintContextType {
   removeFromDeck: (game: NormalizedGame | null) => void;
   addAllToDeck: (filteredItems: BGGCollectionItem[]) => Promise<void>;
   clearDeck: () => void;
-  setPrintDeck: React.Dispatch<React.SetStateAction<NormalizedGame[]>>;
 }
 
 const PrintContext = createContext<PrintContextType | undefined>(undefined);
@@ -48,7 +47,7 @@ export function PrintProvider({ children }: { children: React.ReactNode }) {
     } else {
       const details = await loadGameDetails(item.id);
       if (details) {
-        setPrintDeck(prev => [...prev, details]);
+        setPrintDeck(prev => (prev.some(g => g.id === details.id) ? prev : [...prev, details]));
       }
     }
   };
@@ -125,7 +124,7 @@ export function PrintProvider({ children }: { children: React.ReactNode }) {
       loading: 'Fetching game details...',
       success: (data: string) => data,
       error: 'Failed to add all items to deck',
-    }).finally(() => {
+    }).catch(() => {}).finally(() => {
       setBulkLoading(false);
     });
   };
@@ -142,7 +141,6 @@ export function PrintProvider({ children }: { children: React.ReactNode }) {
         removeFromDeck,
         addAllToDeck,
         clearDeck,
-        setPrintDeck,
       }}
     >
       {children}
